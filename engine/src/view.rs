@@ -77,17 +77,99 @@ const fn side(p: V3, s: f64) -> V3 { v(p.x, p.y * s, p.z) }
 const SH: V3 = v(0.0, 18.0, 139.0); const EL: V3 = v(4.0, 40.0, 121.0); const HA: V3 = v(14.0, 58.0, 106.0); const HP: V3 = v(-8.0, 10.0, 86.0); const KN: V3 = v(12.0, 28.0, 52.0); const AN: V3 = v(-3.5, 27.5, 13.0);
 const X: V3 = v(1.0, 0.0, 0.0); const Y: V3 = v(0.0, 1.0, 0.0); const Z: V3 = v(0.0, 0.0, 1.0);
 fn bend(a: V3, t: V3, l1: f64, l2: f64, pole: V3) -> (V3, V3) { let d = t - a; let l = d.len().clamp((l1 - l2).abs() + 1.0, l1 + l2 - 0.3); let d = d.unit(); let k = (l1 * l1 - l2 * l2 + l * l) / (2.0 * l); let p = (pole - d * pole.dot(d)).unit(); (a + d * k + p * (l1 * l1 - k * k).max(0.0).sqrt(), a + d * l) }
-pub fn pose(s: &Seen, t: f64, out: &mut [f32]) {                // air, rail and down go smoothly from 0 to 1, so no pose ever snaps into another
-    let (c, g, look) = (s.s.crouch, s.s.grab, s.look); let e = s.s.edge * look; let wob = (t * 2.1).sin() * 0.02; let mut set = |i: usize, q: Q, from: V3, to: V3| { let o = to - q.rot(from); for (k, x) in [q.v.x, q.v.y, q.v.z, q.w, o.x, o.y, o.z, 0.0].iter().enumerate() { out[i * 8 + k] = *x as f32; } };
-    let p = v(-9.0 - c * 11.0 - g * 4.0 + e * 5.0, look * c * 5.0, (88.0 - c * 33.0 - g * 6.0 + s.legs * 100.0).clamp(40.0, 92.0)); let rp = qa(Z, look * 0.24) * qa(Y, 0.10 + c * 0.50 + g * 0.25 - s.legs * 0.5); let wa = p + rp.rot(WAIST - PEL);
-    let reach = match s.reach { 1 => Some((-1.0, v(16.0, -7.0, 5.0))), 2 => Some((1.0, v(-15.0, 7.0, 5.0))), 3 => Some((1.0, v(4.0, 66.0, 8.0))), 4 => Some((-1.0, v(4.0, -66.0, 8.0))), _ => None }; let tail = reach.map_or(0.0, |r| r.0);
-    let rc = rp * qa(Z, look * 0.30 - s.twist * 0.55) * (qa(X, -tail * g * 0.42 + wob + s.s.edge * 0.10) * qa(Y, 0.06 + c * 0.40 + g * 0.35)); let body = |j: V3| wa + rc.rot(j - WAIST);
-    set(0, rp, PEL, p); set(1, rc, WAIST, wa); set(2, qa(Z, look * 1.12 - s.twist * 0.5) * qa(Y, 0.12 + c * 0.10), NECK, body(NECK));
+/// Keep a joint outside a tube of the body, so arms don't pass through the chest or legs
+fn clear(p: V3, a: V3, b: V3, r: f64, fallback: V3) -> V3 {
+    let d = b - a; let t = ((p - a).dot(d) / d.dot(d).max(1e-6)).clamp(0.0, 1.0); let q = a + d * t; let o = p - q; let l = o.len();
+    if l >= r { p } else if l > 1.0 { q + o * (r / l) } else { q + fallback * r }
+}
+/// Bones: thirteen for the body, and two for what the hands hold (ski poles, the outriggers of a sit-ski)
+pub const BONES: usize = 15;
+/// How the body is standing: on what, in which style, and what it is playing at
+#[derive(Clone, Copy, Default)]
+pub struct Way { pub family: u8, pub style: u8, pub layback: f64, pub tweak: f64, pub pedal: f64 }
+fn set(out: &mut [f32], i: usize, q: Q, from: V3, to: V3) { let o = to - q.rot(from); for (k, x) in [q.v.x, q.v.y, q.v.z, q.w, o.x, o.y, o.z, 0.0].iter().enumerate() { out[i * 8 + k] = *x as f32; } }
+pub fn pose(s: &Seen, t: f64, way: Way, out: &mut [f32]) {
+    if way.family == family::BOARD { sideways(s, t, way, out); set(out, 13, Q::default(), V3::default(), v(0.0, 0.0, -900.0)); set(out, 14, Q::default(), V3::default(), v(0.0, 0.0, -900.0)); } else { facing(s, t, way, out); }
+}
+/// Everything that rides facing down the hill: skis, a monoski, a skwal, a scoot, a bike, a sit-ski, lying on an airboard
+fn facing(s: &Seen, t: f64, way: Way, out: &mut [f32]) {
+    use family::*; let fam = way.family; let (c, g) = (s.s.crouch, s.s.grab); let air = s.air; let wob = (t * 2.1).sin() * 0.02;
+    let on = (1.0 - s.air) * (1.0 - s.rail) * (1.0 - s.down); let local = s.s.q.conj().rot(s.s.n); let tip = local.x.atan2(local.z.max(0.2)).clamp(-1.3, 1.3) * on; let carve = ease(0.35, 1.05, tip.abs());
+    // built facing +x with the left side at +y, then turned to face the nose (+y of the board)
+    let turn = qa(Z, PI / 2.0); let low = v(-3.5, 0.0, 13.0); let stay = qa(Y, tip * match fam { SKIS | MONO | SKWAL => 0.34, _ => 0.06 }); let place = |p: V3| low + stay.rot(turn.rot(p) - low); let spin = stay * turn;
+    let lay = way.layback; let inside = if tip > 0.0 { 1.0 } else { -1.0 };                      // which side of the board is in the snow; in the body's own frame +y is left, which is -x of the board
+    let (mut pel, mut lean, mut feet, mut hands, knee_out, mut head_up);
+    match fam {
+        SKIS | MONO | SKWAL => {
+            let fy = if fam == SKIS { 13.0 } else { 9.0 }; pel = v(-8.0 - c * 14.0 - g * 4.0 - lay * 8.0, 0.0, 87.0 - c * 30.0 - carve * 7.0 + s.legs * 100.0 - g * 8.0); lean = 0.14 + c * 0.50 + g * 0.30 - s.legs * 0.5 - lay * 0.3; knee_out = if fam == SKIS { 0.18 } else { 0.02 };
+            feet = if fam == SKWAL { [v(17.0, 1.0, 13.0), v(-27.0, -1.0, 13.0)] } else { [v(-3.5, fy, 13.0), v(-3.5, -fy, 13.0)] };
+            hands = [v(20.0 - c * 4.0, 37.0, 96.0 - c * 24.0), v(20.0 - c * 4.0, -37.0, 96.0 - c * 24.0)]; head_up = -0.05 - c * 0.25;
+        }
+        SCOOT => { pel = v(-17.0 - c * 6.0, 0.0, 87.0 - c * 17.0 + s.legs * 70.0); lean = 0.34 + c * 0.35; feet = [v(-9.0, 9.0, 21.0), v(-27.0, -9.0, 21.0)]; hands = [v(21.0, 24.0, 101.0), v(21.0, -24.0, 101.0)]; knee_out = 0.25; head_up = -0.2; }
+        BIKE => { pel = v(-15.0, 0.0, 60.0 - c * 6.0 + s.legs * 35.0); lean = 0.26 + c * 0.50; feet = [v(25.0, 20.0, 16.0), v(25.0, -20.0, 16.0)]; hands = [v(22.0, 23.0, 92.0), v(22.0, -23.0, 92.0)]; knee_out = 0.30; head_up = -0.25; }
+        SIT => { pel = v(-7.0, 0.0, 41.0 + s.legs * 30.0); lean = 0.16 + c * 0.45; feet = [v(42.0, 8.0, 25.0), v(42.0, -8.0, 25.0)]; hands = [v(8.0, 46.0, 52.0 - c * 8.0), v(8.0, -46.0, 52.0 - c * 8.0)]; knee_out = 0.05; head_up = -0.1; }
+        _ => { pel = v(-26.0, 0.0, 43.0 + s.legs * 20.0); lean = 1.36 - c * 0.08; feet = [v(-106.0, 17.0, 34.0), v(-106.0, -17.0, 34.0)]; hands = [v(34.0, 21.0, 36.0), v(34.0, -21.0, 36.0)]; knee_out = 0.1; head_up = -1.05; }
+    }
+    // the style: upright and loose, tucked and tidy, or sat back and flowing
+    match way.style { 1 => { pel.z += 3.0; lean -= 0.06; for h in &mut hands { h.y *= 1.12; h.z += 5.0; } } 2 => { pel.z -= 6.0; lean += 0.16; head_up -= 0.10; for h in &mut hands { h.y *= 0.82; h.x += 6.0; } } 3 => { pel.x -= 6.0; lean -= 0.08; hands[0].z += 9.0; hands[1].z -= 6.0; } _ => {} }
+    let poles = fam == SKIS || fam == MONO;
+    for (k, h) in hands.iter_mut().enumerate() {
+        let sd = if k == 0 { 1.0 } else { -1.0 };
+        if fam == SKIS || fam == MONO || fam == SKWAL || fam == SIT { *h = *h + v((t * 1.7 + sd).sin() * 1.2, sd * 9.0 * air, 16.0 * air) + v((t * 9.0 + sd).sin() * 14.0, 0.0, (t * 8.0 - sd).cos() * 16.0) * s.down;
+            // carving: the inside hand drops toward the snow, the outside one stays up and forward
+            if carve > 0.0 && fam != SIT { let near_ = (sd < 0.0) == (inside > 0.0); let to = if near_ { v(2.0, sd * 52.0, 54.0 - lay * 30.0) } else { v(30.0, sd * 30.0, 100.0) }; *h = h.lerp(to, carve * (0.75 + 0.25 * lay)); } }
+        // grabs reach for the board, the skis or the frame
+        if g > 0.0 && fam != AIRBOARD { let want = match s.reach { 1 => (-1.0, v(14.0, -18.0, 26.0)), 2 => (1.0, v(-24.0, 20.0, 34.0)), 3 => (1.0, v(20.0, 26.0, 24.0)), _ => (-1.0, v(20.0, -26.0, 24.0)) }; let to = if fam >= SCOOT { v(want.1.x * 0.6, want.0 * 24.0, pel.z - 16.0) } else { want.1 };
+            if want.0 == sd { *h = h.lerp(to + v(way.tweak * 8.0, 0.0, -way.tweak * 6.0), g); } else { *h = *h + v(-4.0, sd * (8.0 + way.tweak * 20.0), 20.0 + way.tweak * 24.0) * g; } }
+    }
+    if way.tweak > 0.0 { pel.x += way.tweak * 9.0; for f in &mut feet { f.x -= way.tweak * 12.0; f.z += way.tweak * 16.0; } }
+    let p = pel; let rp = qa(Y, lean.min(1.42)); let wa = p + rp.rot(WAIST - PEL); let twist = if fam == AIRBOARD { 0.0 } else { -s.twist * 0.28 };
+    let rc = rp * qa(Z, twist) * qa(X, wob) * qa(Y, if fam == AIRBOARD { -0.08 } else { 0.05 + c * 0.14 + g * 0.2 }); let body = |j: V3| wa + rc.rot(j - WAIST);
+    set(out, 0, spin * rp, PEL, place(p)); set(out, 1, spin * rc, WAIST, place(wa)); let hq = rc * qa(Y, head_up - c * 0.04); set(out, 2, spin * hq, NECK, place(body(NECK)));
     let (th, sh, ua, fa) = ((HP - KN).len(), (KN - AN).len(), (SH - EL).len(), (EL - HA).len());
+    let mut legs = [(V3::default(), V3::default(), V3::default()); 2];
+    for (k, sd) in [1.0, -1.0].into_iter().enumerate() {
+        let j = |q: V3| side(q, sd); let hip = p + rp.rot(j(HP) - PEL); let (knee, foot) = bend(hip, feet[k], th, sh, if fam == AIRBOARD { v(0.2, sd * 0.3, -1.0) } else { v(1.0, sd * knee_out, 0.1) }); legs[k] = (hip, knee, foot);
+        let thigh = if k == 0 { 7 } else { 9 }; set(out, thigh, spin * Q::swing(j(KN) - j(HP), knee - hip), j(HP), place(hip)); set(out, thigh + 1, spin * Q::swing(j(AN) - j(KN), foot - knee), j(AN), place(foot));
+        // boots sit flat on whatever they stand on, toes forward
+        set(out, if k == 0 { 11 } else { 12 }, spin * qa(Y, if fam == AIRBOARD { 1.45 } else { 0.0 }), j(AN), place(foot));
+    }
+    let chest = (p + rp.rot(v(1.0, 0.0, 6.0)), body(v(-1.0, 0.0, 134.0)));
+    for (k, sd) in [1.0, -1.0].into_iter().enumerate() {
+        let j = |q: V3| side(q, sd); let shoulder = body(j(SH)); let out_ = rc.rot(v(0.0, sd, 0.0)); let mut hand = clear(hands[k], chest.0, chest.1, 19.0, out_); for (hip, knee, foot) in legs { hand = clear(hand, hip, knee, 12.0, out_); hand = clear(hand, knee, foot, 10.0, out_); }
+        let pole = if fam == AIRBOARD { v(-0.2, sd, -0.2) } else { v(-0.55, sd * 0.65, -0.35) }; let (elbow, _) = bend(shoulder, hand, ua, fa, rc.rot(pole)); let elbow = clear(elbow, chest.0, chest.1, 19.5, out_); let elbow = shoulder + (elbow - shoulder).unit() * ua; let end = elbow + (hand - elbow).unit() * fa;
+        let arm = if k == 0 { 3 } else { 5 }; set(out, arm, spin * Q::swing(j(EL) - j(SH), elbow - shoulder), j(SH), place(shoulder)); set(out, arm + 1, spin * Q::swing(j(HA) - j(EL), end - elbow), j(EL), place(elbow));
+        // the pole or outrigger hangs from the hand and trails back to the snow
+        let h = place(end); if poles { let tip_ = stay.rot(turn.rot(v(-52.0 - air * 20.0 + g * 30.0, sd * (48.0 + air * 10.0), 2.0 + air * 50.0))); set(out, 13 + k, Q::swing(v(0.0, 0.0, -1.0), tip_ - h), V3::default(), h); }
+        else if fam == SIT { let tip_ = stay.rot(turn.rot(v(14.0, sd * 58.0, 4.0))); set(out, 13 + k, Q::swing(v(0.0, 0.0, -1.0), tip_ - h), V3::default(), h); } else { set(out, 13 + k, Q::default(), V3::default(), v(0.0, 0.0, -900.0)); }
+    }
+}
+fn sideways(s: &Seen, t: f64, way: Way, out: &mut [f32]) {                // air, rail and down go smoothly from 0 to 1, so no pose ever snaps into another
+    let (c, g, look) = (s.s.crouch, s.s.grab, s.look); let e = s.s.edge * look; let wob = (t * 2.1).sin() * 0.02; let mut set = |i: usize, q: Q, from: V3, to: V3| set(out, i, q, from, to);
+    let lay = way.layback; let (up_, bent, arms) = match way.style { 1 => (3.0, -0.06, 6.0), 2 => (-6.0, 0.14, -7.0), 3 => (-2.0, -0.07, 3.0), _ => (0.0, 0.0, 0.0) };
+    // on edge, the board tips far over but the body does not follow all the way: hips and chest stay over the snow
+    let on = (1.0 - s.air) * (1.0 - s.rail) * (1.0 - s.down); let local = s.s.q.conj().rot(s.s.n); let tip = local.x.atan2(local.z.max(0.2)).clamp(-1.3, 1.3) * on; let carve = ease(0.35, 1.05, tip.abs()); let stay = qa(Y, tip * (0.42 + 0.16 * lay));
+    let ankle = v(-3.5, 0.0, 13.0); let lean = |p: V3| ankle + stay.rot(p - ankle);
+    let p = lean(v(-9.0 - c * 11.0 - g * 4.0 + e * 5.0 - lay * 6.0, look * (c * 5.0 - if way.style == 3 { 5.0 } else { 0.0 }) + way.tweak * 8.0, (88.0 + up_ - c * 29.0 - g * 6.0 - carve * 6.0 - lay * 10.0 + s.legs * 100.0).clamp(48.0, 94.0)));
+    let rp = stay * qa(Z, look * 0.24) * qa(Y, (0.10 + bent + c * 0.42 + g * 0.22 - s.legs * 0.5 - lay * 0.3).clamp(-0.1, 0.72)); let wa = p + rp.rot(WAIST - PEL);
+    let reach = match s.reach { 1 => Some((-1.0, v(16.0, -7.0, 5.0))), 2 => Some((1.0, v(-15.0, 7.0, 5.0))), 3 => Some((1.0, v(4.0, 66.0, 8.0))), 4 => Some((-1.0, v(4.0, -66.0, 8.0))), _ => None }; let tail = reach.map_or(0.0, |r| r.0);
+    let rc = rp * qa(Z, look * 0.30 - s.twist * 0.55) * (qa(X, -tail * g * 0.36 + wob + s.s.edge * 0.08) * qa(Y, 0.04 + c * 0.22 + g * 0.28)); let body = |j: V3| wa + rc.rot(j - WAIST);
+    set(0, rp, PEL, p); set(1, rc, WAIST, wa); set(2, stay * qa(Z, look * 1.12 - s.twist * 0.5) * qa(Y, 0.02 + c * 0.04), NECK, body(NECK));
+    let (th, sh, ua, fa) = ((HP - KN).len(), (KN - AN).len(), (SH - EL).len(), (EL - HA).len());
+    let mut legs = [(V3::default(), V3::default(), V3::default()); 2];
+    for (k, (left, sd)) in [(true, 1.0), (false, -1.0)].into_iter().enumerate() {
+        let j = |q: V3| side(q, sd); let hip = p + rp.rot(j(HP) - PEL); let foot = j(AN); let (knee, _) = bend(hip, foot, th, sh, v(1.0, sd * 0.55, 0.12)); legs[k] = (hip, knee, foot);
+        set(if left { 7 } else { 9 }, Q::swing(j(KN) - j(HP), knee - hip), j(HP), hip); set(if left { 8 } else { 10 }, Q::swing(foot - j(KN), foot - knee), foot, foot); set(if left { 11 } else { 12 }, Q::default(), foot, foot);
+    }
+    let chest = (p + rp.rot(v(1.0, 0.0, 6.0)), body(v(-1.0, 0.0, 134.0)));
     for (left, sd) in [(true, 1.0), (false, -1.0)] {
-        let j = |q: V3| side(q, sd); let hip = p + rp.rot(j(HP) - PEL); let foot = j(AN); let (knee, _) = bend(hip, foot, th, sh, v(1.0, sd * 0.42, 0.15)); set(if left { 7 } else { 9 }, Q::swing(j(KN) - j(HP), knee - hip), j(HP), hip); set(if left { 8 } else { 10 }, Q::swing(foot - j(KN), foot - knee), foot, foot); set(if left { 11 } else { 12 }, Q::default(), foot, foot);
-        let shoulder = body(j(SH)); let up = s.air.max(s.rail); let lift = mix(4.0 + s.s.edge.abs() * 11.0, 20.0, up) - s.legs * 45.0; let mut hand = body(j(HA)) + v(0.0, sd * 7.0 * up, lift - c * 4.0 + (t * 1.7 + sd).sin() * 1.5 + s.rail * (t * 5.0 + sd).sin() * 4.0) + v((t * 9.0 + sd).sin() * 14.0, 0.0, (t * 8.0 - sd).cos() * 16.0) * s.down;
-        match reach { Some((k, to)) if k == sd => hand = hand.lerp(to, g), _ => hand = hand + v(-6.0, sd * 10.0, 22.0) * g }
-        let (elbow, end) = bend(shoulder, hand, ua, fa, v(-0.55, sd * 0.5, -0.45)); set(if left { 3 } else { 5 }, Q::swing(j(EL) - j(SH), elbow - shoulder), j(SH), shoulder); set(if left { 4 } else { 6 }, Q::swing(j(HA) - j(EL), end - elbow), j(EL), elbow);
+        let j = |q: V3| side(q, sd); let shoulder = body(j(SH)); let up = s.air.max(s.rail); let lift = mix(4.0 + arms + s.s.edge.abs() * 11.0, 20.0, up) - s.legs * 45.0; let mut hand = body(j(HA)) + v(0.0, sd * 7.0 * up, lift - c * 4.0 + (t * 1.7 + sd).sin() * 1.5 + s.rail * (t * 5.0 + sd).sin() * 4.0) + v((t * 9.0 + sd).sin() * 14.0, 0.0, (t * 8.0 - sd).cos() * 16.0) * s.down;
+        // laid over in a carve: the hand on the inside reaches for the snow, the other one lifts for balance
+        if carve > 0.0 { let inside = if tip > 0.0 { 1.0 } else { -1.0 }; let drag = if (inside > 0.0) == (sd * look > 0.0) { 1.0 } else { 0.0 }; let to = if drag > 0.0 { v(inside * (50.0 + lay * 10.0), sd * 36.0, 66.0 - lay * 34.0) } else { body(j(HA)) + v(-inside * 8.0, sd * 4.0, 24.0) }; hand = hand.lerp(to, carve * (0.55 + 0.45 * drag)); }
+        match reach { Some((k, to)) if k == sd => hand = hand.lerp(to + v(way.tweak * 6.0, 0.0, -way.tweak * 4.0), g), _ => hand = hand + v(-6.0, sd * (10.0 + way.tweak * 18.0), 22.0 + way.tweak * 26.0) * g }
+        let out_ = rc.rot(v(0.0, sd, 0.0));
+        hand = clear(hand, chest.0, chest.1, 19.0, out_); for (hip, knee, foot) in legs { hand = clear(hand, hip, knee, 13.0, out_); hand = clear(hand, knee, foot, 11.0, out_); }
+        let pole = v(-0.55, sd * 0.65, -0.35); let (elbow, _) = bend(shoulder, hand, ua, fa, rc.rot(pole)); let elbow = clear(elbow, chest.0, chest.1, 19.5, out_); let elbow = shoulder + (elbow - shoulder).unit() * ua; let end = elbow + (hand - elbow).unit() * fa;
+        set(if left { 3 } else { 5 }, Q::swing(j(EL) - j(SH), elbow - shoulder), j(SH), shoulder); set(if left { 4 } else { 6 }, Q::swing(j(HA) - j(EL), end - elbow), j(EL), elbow);
     }
 }

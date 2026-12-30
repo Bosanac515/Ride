@@ -37,6 +37,7 @@ impl Default for Q { fn default() -> Q { Q { v: V3::default(), w: 1.0 } } }
 pub fn qa(axis: V3, a: f64) -> Q { let (s, c) = (a / 2.0).sin_cos(); Q { v: axis * s, w: c } }
 impl Mul for Q { type Output = Q; fn mul(self, b: Q) -> Q { Q { v: b.v * self.w + self.v * b.w + self.v.cross(b.v), w: self.w * b.w - self.v.dot(b.v) } } }
 impl Q {
+    pub fn conj(self) -> Q { Q { v: self.v * -1.0, w: self.w } }
     pub fn rot(self, p: V3) -> V3 { let t = self.v.cross(p) * 2.0; p + t * self.w + self.v.cross(t) }
     pub fn unit(self) -> Q { let l = (self.v.dot(self.v) + self.w * self.w).sqrt().max(1e-12); Q { v: self.v * (1.0 / l), w: self.w / l } }
     pub fn toward(self, b: Q, t: f64) -> Q { let k = if self.v.dot(b.v) + self.w * b.w < 0.0 { -1.0 } else { 1.0 }; Q { v: self.v + (b.v * k - self.v) * t, w: self.w + (b.w * k - self.w) * t }.unit() }

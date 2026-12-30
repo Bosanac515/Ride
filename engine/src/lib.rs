@@ -15,7 +15,7 @@ struct Heli { p: V3, yaw: f64, pitch: f64, phase: u8, t: f64 }
 struct Slide { on: bool, x: f64, t: f64, at: f64, done: bool }
 
 pub struct Game {
-    pub tiles: Tiles, pub drift: Drift, pub cloth: Cloth, pub horizon: Horizon, heli: Heli, slide: Slide, pub airbag: bool, line: Vec<f32>, line_n: usize, line_sent: usize, line_last: Option<V3>, tiles_out: Vec<f32>, cloth_out: Vec<f32>, cloth_dt: f64, frame_n: u32, last_eye: V3, after: f64, pub photo: (f64, f64, f64, f64), pub hidden: (u32, u32), pub timed: bool,
+    pub tiles: Tiles, pub drift: Drift, pub cloth: Cloth, pub horizon: Horizon, heli: Heli, slide: Slide, pub airbag: bool, line: Vec<f32>, line_n: usize, line_sent: usize, line_last: Option<V3>, tiles_out: Vec<f32>, cloth_out: Vec<f32>, cloth_dt: f64, frame_n: u32, last_eye: V3, after: f64, pub photo: (f64, f64, f64, f64), pub hidden: (u32, u32), pub timed: bool, pub gear: (Stats, u8, u8, u32),
     pub world: World, pub rider: Rider, old: Snap, seen: Seen, rig: Rig, pub build: Builder, fx: Fx, left: f64, clock: f64, pub keys: Keys, pub front: f64, pub time_left: f64, stopping: bool, pub over: bool, pub robot: bool,
     out: Vec<f32>, bones: Vec<f32>, inst: Vec<f32>, buckets: Vec<Vec<f32>>, dust: Vec<f32>, trail: Vec<f32>, halos: Vec<f32>, events: Vec<f32>, lamps: Vec<(f64, V3, f64)>, pads: Vec<f32>, pads_at: V3, pads_key: (i64, usize), pub rail_sent: Vec<u32>, rail_mesh: Vec<f32>, rail_n: Vec<u32>,
 }
@@ -23,12 +23,14 @@ pub struct Game {
 impl Game {
     pub fn new() -> Game {
         let mut world = World::new(); world.reset(Mode::Run, 1); let rider = Rider::new(&world); let old = snap(&rider); let seen = Seen::new(&rider); let rig = Rig::new(&rider);
-        Game { tiles: Tiles::new(), drift: Drift::new(), cloth: Cloth::new(), horizon: Horizon::new(), heli: Heli::default(), slide: Slide::default(), airbag: true, line: Vec::with_capacity(LINE * 12), line_n: 0, line_sent: 0, line_last: None, tiles_out: vec![], cloth_out: vec![], cloth_dt: 0.0, frame_n: 0, last_eye: V3::default(), after: 0.0, photo: (0.6, 0.15, 5.0, 0.0), hidden: (0, 0), timed: false, world, rider, old, seen, rig, build: Builder::new(), fx: Fx::new(), left: 0.0, clock: 0.0, keys: Keys::default(), front: -90.0, time_left: 120.0, stopping: false, over: false, robot: false, out: vec![0.0; OUT], bones: vec![0.0; 104], inst: Vec::with_capacity(8 * 4096), buckets: vec![Vec::with_capacity(8 * 256); SHAPES], dust: Vec::with_capacity(fx::DUST * 5), trail: Vec::with_capacity(fx::TRAIL * 8), halos: Vec::with_capacity(8 * 256), events: Vec::with_capacity(256), lamps: vec![], pads: vec![], pads_at: V3::default(), pads_key: (0, 99), rail_sent: vec![0; RAIL_SLOTS as usize], rail_mesh: vec![], rail_n: vec![0; RAIL_SLOTS as usize] }
+        Game { tiles: Tiles::new(), drift: Drift::new(), cloth: Cloth::new(), horizon: Horizon::new(), heli: Heli::default(), slide: Slide::default(), airbag: true, line: Vec::with_capacity(LINE * 12), line_n: 0, line_sent: 0, line_last: None, tiles_out: vec![], cloth_out: vec![], cloth_dt: 0.0, frame_n: 0, last_eye: V3::default(), after: 0.0, photo: (0.6, 0.15, 5.0, 0.0), hidden: (0, 0), timed: false, gear: (Stats::default(), 0, 0, 0), world, rider, old, seen, rig, build: Builder::new(), fx: Fx::new(), left: 0.0, clock: 0.0, keys: Keys::default(), front: -90.0, time_left: 120.0, stopping: false, over: false, robot: false, out: vec![0.0; OUT], bones: vec![0.0; view::BONES * 8], inst: Vec::with_capacity(8 * 4096), buckets: vec![Vec::with_capacity(8 * 256); SHAPES], dust: Vec::with_capacity(fx::DUST * 5), trail: Vec::with_capacity(fx::TRAIL * 8), halos: Vec::with_capacity(8 * 256), events: Vec::with_capacity(256), lamps: vec![], pads: vec![], pads_at: V3::default(), pads_key: (0, 99), rail_sent: vec![0; RAIL_SLOTS as usize], rail_mesh: vec![], rail_n: vec![0; RAIL_SLOTS as usize] }
     }
     pub fn start(&mut self, mode: Mode, seed: u32) {
-        self.world.reset(mode, seed); self.rider = Rider::new(&self.world); self.old = snap(&self.rider); self.seen = Seen::new(&self.rider); self.rig = Rig::new(&self.rider); self.build.reset(); self.fx.clear(); self.left = 0.0; self.front = -95.0; self.time_left = 120.0; self.stopping = false; self.over = false; self.pads_key = (0, 99); self.rail_sent.fill(0); self.rail_n.fill(0);
+        self.world.reset(mode, seed); self.rider = Rider::new(&self.world); self.equip(self.gear); self.old = snap(&self.rider); self.seen = Seen::new(&self.rider); self.rig = Rig::new(&self.rider); self.build.reset(); self.fx.clear(); self.left = 0.0; self.front = -95.0; self.time_left = 120.0; self.stopping = false; self.over = false; self.pads_key = (0, 99); self.rail_sent.fill(0); self.rail_n.fill(0);
         self.horizon.clear(); self.cloth.reset(); self.line.clear(); self.line_n = 0; self.line_sent = 0; self.line_last = None; self.after = 0.0; self.timed = mode == Mode::Jam; self.airbag = true; self.slide = Slide::default(); if mode == Mode::Peak { self.tiles.reset(); self.drift.reset(); self.board_heli(seed); }
     }
+    /// What you ride and what you have learned: kept from one run to the next
+    pub fn equip(&mut self, gear: (Stats, u8, u8, u32)) { self.gear = gear; let r = &mut self.rider; r.kit = gear.0; r.family = gear.1; r.style = gear.2; r.skills = gear.3; }
     fn board_heli(&mut self, seed: u32) {
         let y = self.world.height(0.0, 0.0); self.heli = Heli { p: v(0.4, y + 10.5, 2.5), yaw: 0.35, ..Default::default() }; let mut g = Rng(seed ^ 0xA5A5); for _ in 0..3 { g.f(); } self.slide.at = if g.f() < 0.62 { g.range(620.0, 1500.0) } else { 1e9 }; self.perch(0.0);
     }
@@ -53,7 +55,7 @@ impl Game {
     /// Press this moment's track into the snow
     fn carve(&mut self) {
         let r = &self.rider; let p = r.p; match r.state {
-            State::Ride => { let nose = r.q.rot(UP); self.drift.press(p, nose, r.sink.max(0.05), r.edge, 0.0); }
+            State::Ride => { let nose = qa(r.n, -r.yaw()).rot(r.q.rot(UP)); let flat = nose.flat().unit(); let cut = ease(0.3, 1.2, r.edge.abs()); let inside = v(-flat.z, 0.0, flat.x) * (r.edge.clamp(-1.0, 1.0) * r.sw * 0.20 * cut); self.drift.press(p + inside, nose, r.trench.max(0.045), r.edge.clamp(-1.0, 1.0), -0.075 * cut * (1.0 - (r.sink * 2.0).min(1.0))); }
             State::Down if p.y < self.world.height(p.x, p.z) + 0.5 => self.drift.press(p, r.v.flat() + v(0.01, 0.0, 0.0), 0.42, 0.0, 0.30),
             _ => self.drift.lift(),
         }
@@ -86,6 +88,7 @@ impl Game {
             _ => if self.rider.state == State::Done { self.over = true; }
         }
     }
+    pub fn sound_bones(&self) -> bool { self.bones.iter().all(|x| x.is_finite() && x.abs() < 1200.0) }
     /// What happened in the last frame, for tests: kind and first number
     pub fn happened(&self) -> Vec<(u8, f64)> { self.events.chunks(4).map(|e| (e[0] as u8, e[1] as f64)).collect() }
     pub fn gap(&self) -> f64 { if self.world.mode == Mode::Endless || self.slide.on { -self.rider.p.z - self.front } else { 999.0 } }
@@ -106,7 +109,7 @@ impl Game {
         let o = &mut self.out; let mut put = |at: usize, x: &[f64]| for (k, q) in x.iter().enumerate() { o[at + k] = *q as f32; };
         put(0, &cam.vp); put(16, &[cam.f.x, cam.f.y, cam.f.z, cam.t, cam.r.x, cam.r.y, cam.r.z, cam.aspect, cam.u.x, cam.u.y, cam.u.z, cam.sx, cam.sy, self.clock, self.rig.shake, self.seen.s.v.len()]); put(32, &sk);
         // the rider turns around its middle in the air, and around the board on the snow
-        let sn = &self.seen; let q = sn.s.q; let up = q.rot(v(0.0, 0.0, 1.0)); let k = (sn.air * (sn.gap / 1.1).clamp(0.0, 1.0)).max(sn.down * 0.5); let at = sn.s.p + (UP - up) * (0.85 * k) + sn.s.n * ((1.0 - sn.air) * (1.0 - sn.rail) * (sn.s.edge * 0.62).sin().abs() * 0.115) - UP * if peak { (self.rider.sink - 0.04).max(0.0) * (1.0 - sn.air) } else { 0.0 } - eye;
+        let sn = &self.seen; let q = qa(sn.s.n, -self.rider.yaw()) * sn.s.q; let up = q.rot(v(0.0, 0.0, 1.0)); let k = (sn.air * (sn.gap / 1.1).clamp(0.0, 1.0)).max(sn.down * 0.5); let tipped = up.dot(sn.s.n).clamp(-1.0, 1.0).acos().min(1.3) * (1.0 - sn.air) * (1.0 - sn.rail) * (1.0 - sn.down); let at = sn.s.p + (UP - up) * (0.85 * k) + sn.s.n * (tipped.sin() * 0.125 - 0.02 * tipped) - UP * if peak { (self.rider.sink * 0.8 - 0.04).max(0.0) * (1.0 - sn.air) } else { 0.0 } - eye;
         let l = self.world.sun(s); let e = 1.4; let (px, pz) = (sn.s.p.x, sn.s.p.z); let m = v(self.world.height(px - e, pz) - self.world.height(px + e, pz), 2.0 * e, self.world.height(px, pz - e) - self.world.height(px, pz + e)).unit(); let floor = v(px, sn.s.p.y - sn.gap, pz) - eye; let g = floor + m * 0.05; let ln = l.dot(m).max(0.12); let nd = m.dot(g);
         let (la, ma) = ([l.x, l.y, l.z], [m.x, m.y, m.z, -nd]); let mut sh = [0.0; 16]; for c in 0..4 { for r in 0..4 { let mut x = if c == 3 { cam.vp[12 + r] } else { 0.0 }; for i in 0..3 { let f = (if i == c { 1.0 } else { 0.0 }) - la[i] * ma[c] / ln; x += cam.vp[i * 4 + r] * f; } sh[c * 4 + r] = x; } }
         put(64, &sh); put(80, &[at.x, at.y, at.z, (1.25 - sn.gap / 16.0).clamp(0.3, 1.0), q.v.x, q.v.y, q.v.z, q.w]);
@@ -149,14 +152,14 @@ impl Game {
             let rp = self.seen.s.p; let near = (rp - eye).len() < 40.0; { let t = &self.tiles.tiles; let far = |i: &usize| { let k = t[*i].key; let z = tiles::size(k.0); let (x, zz) = ((k.1 as f64 + 0.5) * z - eye.x, (k.2 as f64 + 0.5) * z - eye.z); (x * x + zz * zz).sqrt() - z * 0.5 }; self.tiles.draw.sort_by(|a, b| far(a).total_cmp(&far(b))); }                       // nearest first: whatever is behind them costs nothing
             for &i in self.tiles.draw.iter() { let t = &self.tiles.tiles[i]; let z = tiles::size(t.key.0); let (x0, z0) = (t.key.1 as f64 * z, t.key.2 as f64 * z); let away = |r: f64| x0 < rp.x + r && x0 + z > rp.x - r && z0 < rp.z + r && z0 + z > rp.z - r; self.tiles_out.extend([i as f32, z as f32, (x0 - eye.x) as f32, (t.y - eye.y) as f32, (z0 - eye.z) as f32, if near && away(16.0) { 2.0 } else if away(63.0) { 1.0 } else if v((x0 - eye.x).max(eye.x - x0 - z).max(0.0), 0.0, (z0 - eye.z).max(eye.z - z0 - z).max(0.0)).len() < 230.0 { 0.0 } else { 3.0 }]); }
             let c = self.drift.corner(); let (n, m) = (drift::N as i64, drift::M as i64); let wide = drift::M as f64 * drift::C; put(460, &[c.0 as f64 * drift::C - eye.x, c.1 as f64 * drift::C - eye.z, c.0.rem_euclid(n) as f64, c.1.rem_euclid(n) as f64, eye.x.rem_euclid(wide), eye.z.rem_euclid(wide), rp.x - eye.x, rp.z - eye.z, c.0.rem_euclid(m) as f64, c.1.rem_euclid(m) as f64, near as u8 as f64, eye.x, eye.y, eye.z]);
-            let mut k = 512; for list in [&self.drift.ground_new, &self.drift.map_new] { for r in list.iter().take(15) { put(k, &r.map(|x| x as f64)); k += 4; } } let h = self.world.peak.home; put(474, &[(h.x - rp.x).hypot(h.z - rp.z), (h.x - rp.x).atan2(-(h.z - rp.z)), self.world.peak.drop, rp.y - self.world.peak.home.y, self.rider.big_drop, self.rider.fresh, self.rider.sink, self.airbag as u8 as f64, self.slide.on as u8 as f64, self.rider.longest_grind, self.rider.clean as f64, self.rider.grabs as f64, self.world.peak.hour]);
+            let mut k = 512; for list in [&self.drift.ground_new, &self.drift.map_new] { for r in list.iter().take(15) { put(k, &r.map(|x| x as f64)); k += 4; } } let h = self.world.peak.home; put(474, &[(h.x - rp.x).hypot(h.z - rp.z), (h.x - rp.x).atan2(-(h.z - rp.z)), self.world.peak.drop, rp.y - self.world.peak.home.y, self.rider.big_drop, self.rider.fresh, self.rider.sink, self.airbag as u8 as f64, self.slide.on as u8 as f64, self.rider.longest_grind, self.rider.clean as f64, self.rider.grabs as f64, self.world.peak.hour]); let pk = &self.world.peak; let [a, b] = pk.lanes; put(488, &[a.c, a.a, a.p, a.q, b.c, b.a, b.p, b.q, a.half, b.half, pk.home.x]);
         } else { put(471, &[eye.x, eye.y, eye.z]); put(483, &[self.rider.longest_grind, self.rider.clean as f64, self.rider.grabs as f64]); }
         if self.rider.boost > 0.0 && ui == 1 { halo(at + v(0.0, 0.05, 0.0), 1.9, [0.06, 0.72, 0.56], 0.10 + 0.22 * dark); }
         self.inst.clear(); for (i, b) in self.buckets.iter().enumerate() { put(240 + i * 2, &[(self.inst.len() / 8) as f64, (b.len() / 8) as f64]); self.inst.extend_from_slice(b); }
         self.lamps.sort_by(|a, b| a.0.total_cmp(&b.0)); for i in 0..LAMPS { let l = self.lamps.get(i).map_or((v(0.0, -999.0, 0.0), 0.0), |l| (l.1, l.2)); put(300 + i * 4, &[l.0.x, l.0.y, l.0.z, l.1]); }
         // rails and boost pads
         let mut n = 0; for r in self.world.rails.iter() { let k = (r.id % RAIL_SLOTS) as usize; if self.rail_sent[k] == r.id && r.s < es + 330.0 && r.s + r.l > es - 6.0 && n < 12 { let p = r.a - eye; put(345 + n * 5, &[k as f64, p.x, p.y, p.z, self.rail_n[k] as f64]); n += 1; } } put(344, &[n as f64]);
-        self.fx.write(eye, &mut self.dust); self.fx.write_trail(eye, &mut self.trail); pose(&self.seen, clock, &mut self.bones);
+        self.fx.write(eye, &mut self.dust); self.fx.write_trail(eye, &mut self.trail); let r = &self.rider; pose(&self.seen, clock, view::Way { family: r.family, style: r.style, layback: r.layback, tweak: r.tweak, pedal: r.slash }, &mut self.bones);
         if self.cloth.kind > 0 { let b = &self.bones; let bq = Q { v: v(b[8] as f64, b[9] as f64, b[10] as f64), w: b[11] as f64 }; let bt = v(b[12] as f64, b[13] as f64, b[14] as f64); let at = at + eye; let world = |p: V3| at + q.rot(bq.rot(p) + bt) * 0.01; let half = if self.cloth.kind == 2 { 13.0 } else { 4.2 }; let (x, z) = if self.cloth.kind == 2 { (-12.5, 146.0) } else { (-10.5, 149.0) }; let up = q.rot(bq.rot(v(0.0, 0.0, 1.0))); let back = q.rot(bq.rot(v(-1.0, 0.0, 0.0))); let dt = self.cloth_dt; self.cloth.step(world(v(x, half, z)), world(v(x, -half, z)), back, world(v(-2.0, 0.0, 112.0)), up, sn.s.v, self.clock, dt); }
         self.cloth.write(eye, &mut self.cloth_out);
         let first = self.world.pads.iter().position(|p| p.s > s - 14.0).unwrap_or(0); let some: Vec<Pad> = self.world.pads.iter().skip(first).take(6).filter(|p| p.s < s + 330.0).copied().collect(); let key = (some.first().map_or(0, |p| p.s as i64), some.len()); let mut fresh = 0.0;
@@ -186,7 +189,10 @@ fn mode(m: u32) -> Mode { match m { 1 => Mode::Endless, 2 => Mode::Jam, 3 => Mod
 /// Let the bot ride a real game: for pictures and tests
 #[no_mangle] pub extern "C" fn robot(on: u32) { game().robot = on > 0 }
 #[no_mangle] pub extern "C" fn place(s: f64) { game().place(s) }
-#[no_mangle] pub extern "C" fn frame(dt: f64, x: f64, y: f64, jump: u32, grab: u32, aspect: f64, ui: u32, calm: u32, detail: f64) { let g = game(); g.keys = Keys { x, y, jump: jump > 0, grab: grab > 0 }; g.frame(dt, aspect, ui as u8, calm > 0, detail) }
+/// Stand the rider at a spot on the open mountain: on groomed run `k`, or in the middle for anything else
+#[no_mangle] pub extern "C" fn kit(speed: f64, grip: f64, float: f64, pop: f64, spin: f64, family: u32, style: u32, skills: u32) { let c = |x: f64| x.clamp(0.6, 1.6); game().equip((Stats { speed: c(speed), grip: c(grip), float: c(float), pop: c(pop), spin: c(spin) }, family.min(7) as u8, style.min(3) as u8, skills)) }
+#[no_mangle] pub extern "C" fn drop_at(k: u32, s: f64) { let g = game(); g.place(s); if g.world.mode == Mode::Peak && k < 2 { let x = g.world.peak.lane_x(k as usize, s); let y = g.world.height(x, -s); g.rider.p = v(x, y, -s); g.old = snap(&g.rider); g.seen = Seen::new(&g.rider); g.rig = Rig::new(&g.rider); g.rig.jump_in(); g.drift.reset(); } }
+#[no_mangle] pub extern "C" fn frame(dt: f64, x: f64, y: f64, jump: u32, grab: u32, aspect: f64, ui: u32, calm: u32, detail: f64) { let g = game(); g.keys = Keys { x, y, jump: jump > 0, grab: grab & 1 > 0, skill: grab & 2 > 0 }; g.frame(dt, aspect, ui as u8, calm > 0, detail) }
 /// Builds the mountain ahead, a little at a time. 1 when a slab is waiting to be picked up, 0 when there is nothing left to do, 2 when there is more
 #[no_mangle] pub extern "C" fn work(units: i32) -> u32 {
     let g = game(); if g.world.mode == Mode::Peak { let mut left = units; while left > 0 && g.tiles.done.is_none() { let w = g.tiles.work(&g.world.peak); if w == 0 { return 0; } left -= w; } return if g.tiles.done.is_some() { 1 } else { 2 }; }

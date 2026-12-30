@@ -4,7 +4,7 @@ use crate::math::*;
 use crate::peak::*;
 use crate::world::{shape, Prop};
 
-pub const N: usize = 192; pub const M: usize = 1024; pub const C: f64 = 0.125; pub const DEEP: f64 = 0.95; pub const RIM: f64 = 0.32; const BLOCK: i64 = 8;
+pub const N: usize = 192; pub const M: usize = 1024; pub const C: f64 = 0.125; pub const DEEP: f64 = 0.95; pub const RIM: f64 = 0.46; const BLOCK: i64 = 8;
 pub struct Drift { pub ground: Vec<f32>, pub map: Vec<u8>, g0: (i64, i64), m0: (i64, i64), pub ground_new: Vec<[i32; 4]>, pub map_new: Vec<[i32; 4]>, fresh: bool, touched: Option<(i64, i64, i64, i64)>, last: Option<V3> }
 fn wrap_n(i: i64, n: usize) -> usize { i.rem_euclid(n as i64) as usize }
 /// Split a stretch that runs off the end of the scroll into pieces that don't
@@ -51,7 +51,7 @@ impl Drift {
             for j in z0..z1 { for i in x0..x1 {
                 let (x, z) = ((i as f64 + 0.5) * C, (j as f64 + 0.5) * C); let Some(q) = self.index(x, z) else { continue }; let (dx, dz) = (x - c.x, z - c.z); let (a, b) = ((dx * n.x + dz * n.z).abs() / long, dx * across.x + dz * across.z); let end = 1.0 - ease(0.80, 1.08, a); if end <= 0.0 { continue; }
                 let e = b.abs(); let hole = (1.0 - ease(half - 0.03, half + 0.05 + sink * 0.34, e)) * end * sink / DEEP; let old = self.map[q] as f64 / 255.0; if hole > old { self.map[q] = (hole * 255.0) as u8; self.map[q + 1] = (self.map[q + 1] as f64 * (1.0 - hole / (hole + 0.05))) as u8; }
-                let lean = 0.45 + 0.75 * (b * side).signum() * side.abs(); let far = half + 0.12 + sink * 0.34; let rim = ease(far - 0.12, far + 0.05, e) * (1.0 - ease(far + 0.08, far + 0.34, e)) * end * lean.max(0.0) * (sink * 0.55).min(RIM) / RIM * (1.0 - (old * 5.0).min(1.0)); let was = self.map[q + 1] as f64 / 255.0; if rim > was { self.map[q + 1] = (rim * 255.0) as u8; }                    // pushed-up snow along the edge
+                let lean = 0.45 + 0.75 * (b * side).signum() * side.abs(); let far = half + 0.12 + sink * 0.34; let rim = ease(far - 0.12, far + 0.05, e) * (1.0 - ease(far + 0.08, far + 0.34, e)) * end * lean.max(0.0) * (sink * 0.80).min(RIM) / RIM * (1.0 - (old * 5.0).min(1.0)); let was = self.map[q + 1] as f64 / 255.0; if rim > was { self.map[q + 1] = (rim * 255.0) as u8; }                    // pushed-up snow along the edge
             } }
         }
     }
