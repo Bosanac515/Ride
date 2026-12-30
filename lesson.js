@@ -20,7 +20,7 @@ const STEPS = [
   { name: 'Look around', kb: 'Hold {C} to look behind you. {V} puts you behind your own goggles. Press it again to come back out.', touch: 'Tap First person, top right, to look out of your own goggles. Tap it again to come back out.', pad: 'Hold {Y} to look behind you.', ok: h => h.look ? 1 : 0 },
 ];
 export const AFTER = [
-  ['Campaign', '25 missions, up to three stars each. Stars open clothes.'], ['Levels', 'Every ride earns XP. Levels open boards, skis, sleds, skills and emotes. Night and storms pay 20% more.'], ['The Board Room', 'Change what you ride and wear, and spend tune-up points on what you ride.'],
+  ['Campaign', '25 missions, up to three stars each. Stars open clothes.'], ['Levels', 'Every ride earns XP. Levels open boards, skis, sleds, skills and emotes. Night and storms pay 20% more.'], ['The Board Room', 'Change what you ride and wear, put your name on your board, and spend tune-up points.'],
   ['Races', 'First to the door, last one standing, or most takedowns.'], ['Heli Drop and Base Camp', 'Deep snow on a new mountain every time. Watch for the slope letting go.'], ['Any time', 'R starts over, P pauses, N plays the next song.', 'Pause is at the top right. Starting over and leaving are in there.'],
 ];
 export function school({ $, el, engine, ears, travel, rival, touch, root, store, pop, done, cut }) {

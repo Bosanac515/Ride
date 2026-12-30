@@ -5,7 +5,7 @@ const BOARD = 0, SKIS = 1, MONO = 2, SKWAL = 3, SCOOT = 4, BIKE = 5, SIT = 6, AI
 const lin = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2), ink = (...c) => new Float32Array(c.flatMap(lin));
 const R = (group, id, name, level, fam, stats, text, more = {}) => ({ group, id, name, level, fam, stats, text, ...more });
 export const RIDES = [
-  R('Snowboards', 'aden', 'ADEN All-Mountain', 1, BOARD, [1, 1, 1, 1, 1], 'Your board, with your stickers. Good at everything.'),
+  R('Snowboards', 'aden', 'All-Mountain', 1, BOARD, [1, 1, 1, 1, 1], 'Your first board, and good at everything. The stickers you find end up on it.'),
   R('Snowboards', 'park', 'Park Twin', 3, BOARD, [.94, .98, .88, 1.12, 1.20], 'Short and springy. Made to spin.', { shape: [.93, 1, 0, 0], ink: ink('#1d2a24', '#e7ffe9', '#19b86a') }),
   R('Snowboards', 'swallow', 'Swallowtail', 4, BOARD, [1.04, .95, 1.30, .94, .90], 'Wide nose, split tail. Floats on anything deep.', { shape: [1, 1.06, 13, .16], ink: ink('#e9e4ff', '#2b2150', '#7a4be0') }),
   R('Snowboards', 'freeride', 'Big Mountain', 6, BOARD, [1.14, 1.14, 1.10, .96, .88], 'Long, stiff and fast. Holds an edge at full speed.', { shape: [1.1, .98, 3, .07], ink: ink('#15171b', '#f1f0ea', '#f5a623') }),

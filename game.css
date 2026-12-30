@@ -102,3 +102,6 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 @media (max-height:1180px){.menu .keys{display:none!important}}
 @media (max-aspect-ratio:1/1){html:not([data-page=gear]) #menu::before{left:-40px;right:-100vw}}
 @media (max-aspect-ratio:1/1) and (max-height:760px){.menu[data-page=gear] #menu{height:66dvh}#pick .label:has(.stats) .free{display:none}#pick .label{gap:3px}.stats button{min-height:24px}}
+
+.sign_{display:flex;flex-wrap:wrap;align-items:center;gap:7px 14px;font-weight:650;font-size:16px;text-shadow:none}.sign_ input{flex:1 1 190px;max-width:300px;min-width:0;padding:10px 14px;border:2px solid #ffffff38;border-radius:11px;background:#0b1322;color:var(--bone);font:700 20px/1.1 SG,system-ui,sans-serif;letter-spacing:.03em;text-transform:uppercase}.sign_ input::placeholder{color:#f3f0e88c}.sign_ input:focus{border-color:var(--teal);outline:0}#facts .sign_{grid-column:1/-1;margin-bottom:4px}
+@media (max-aspect-ratio:1/1){.sign_{font-size:15px;gap:5px 10px}.sign_ input{padding:8px 11px;font-size:18px;flex-basis:150px}}
