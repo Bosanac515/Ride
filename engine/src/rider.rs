@@ -1,4 +1,5 @@
 //! The rider: carving, jumping, spinning, grinding, falling, and what it is all worth. Runs 120 times a second whatever the screen does.
+use crate::drift::Cut;
 use crate::math::*;
 use crate::world::*;
 
@@ -50,6 +51,14 @@ impl Rider {
     pub fn can(&self, k: u32) -> bool { self.skills >> k & 1 == 1 }
     fn seated(&self) -> bool { self.family >= family::SCOOT }
     /// How far the board is turned away from where you are going, while it is being played with
+    /// How what you ride meets the snow: which edge is down, how steeply it is tipped, where it points, and how far either side of the middle each part of it sits
+    pub fn contact(&self) -> (Cut, V3, f64, usize) {
+        use family::*; let q = qa(self.n, -self.yaw()) * self.q; let up = q.rot(v(0.0, 0.0, 1.0)); let flat = q.rot(UP).flat().unit(); let right = v(-flat.z, 0.0, flat.x); let t = (up - self.n * up.dot(self.n)).dot(right); let edge = ease(0.3, 1.2, self.edge.abs()); let free = self.yaw().abs() < 0.2;
+        let (half, apart, long, feet) = match self.family { BOARD => (0.125, 0.0, 0.72, 1), SKIS => (0.048, 0.13, 0.80, 2), MONO => (0.125, 0.0, 0.84, 1), SKWAL => (0.062, 0.0, 0.88, 1), SCOOT => (0.095, 0.0, 0.70, 1), SIT => (0.066, 0.0, 0.74, 1), AIRBOARD => (0.30, 0.0, 0.60, 1), _ => (0.075, 0.0, 0.80, 1) };
+        // a board bent into a clean turn follows its own nose round, so the whole edge runs through the same groove
+        let go = self.v.flat(); let nose = if free && go.len() > 3.0 { let go = go.unit(); flat.lerp(go * sign(go.dot(flat)), edge * 0.94).unit() } else { flat }; let tan = if self.family == AIRBOARD { 0.0 } else { t.abs() / up.dot(self.n).max(0.3) };
+        (Cut { half, tan, side: if t >= 0.0 { 1.0 } else { -1.0 }, deep: self.trench.max(0.045), long: mix(long, long * 0.72, edge), push: 0.45 + 0.55 * self.edge.abs().min(1.0) }, nose, apart, feet)
+    }
     pub fn yaw(&self) -> f64 { self.butter + if self.slash > 0.0 { self.slash_way * (std::f64::consts::PI * (self.slash / 0.55).min(1.0)).sin() * 1.25 } else { 0.0 } }
     pub fn slash_way_out(&self) -> f64 { self.slash_way }
     fn won(&mut self, which: u32, points: f64, extra: f64) { let won = (points / 10.0).round() * 10.0; self.score += won; self.flow = (self.flow + 0.06).min(1.0); self.say(ev::SKILL, which as f64, won, extra); }
@@ -126,7 +135,8 @@ impl Rider {
         self.slide = mix(self.slide, (vs.abs() / 5.0 + brake * 0.7 + self.edge.abs() * sp / mix(34.0, 68.0, groom)).clamp(0.0, 1.0), k(8.0, dt)); if self.packed < 0.25 && self.sink > 0.05 { self.fresh += sp * dt; self.score += sp * dt * (0.45 + self.slide * 1.3); }                       // untouched snow is what it's all about
         let old = self.p; self.p = self.p + self.v * dt; let y = pk.height(self.p.x, self.p.z); let m = pk.normal(self.p.x, self.p.z, 0.8); let out = self.v.dot(m); let mut up = false; let _ = old;
         if !keys.jump && self.charge > 0.0 { let c = self.charge; let big = self.big_pop(keys); self.v = self.v + (m + UP).unit() * (2.8 + 2.6 * c) * self.kit.pop * big; self.p.y = self.p.y.max(y) + 0.02; up = true; self.say(ev::POP, c, 0.0, 0.0); } else if self.p.y <= y { self.p.y = y; if out < 0.0 { self.v = self.v - m * out; } } else if out > 2.1 { up = true; if self.charge > 0.0 { let c = self.charge; self.v = self.v + m * (1.4 + 2.0 * c); self.say(ev::POP, c, 0.0, 0.0); } } else { self.p.y = y; if out > 0.0 { self.v = self.v - m * out * k(9.0, dt); } }
-        self.n = (self.n + (m - self.n) * k(9.0, dt)).unit(); let hv = heading(self.h); let fw = (hv - self.n * hv.dot(self.n)).unit(); let r = fw.cross(self.n); let roll = self.edge * 0.74 * (sp / 11.0).clamp(0.3, 1.0); let cut = ease(0.15, 1.3, self.edge.abs()); self.trench = mix(self.trench, self.sink * 1.3 + 0.03 + cut * mix(0.20, 0.07, groom), k(10.0, dt)); self.carved(sp, dt); let u = self.n * roll.cos() + r * roll.sin(); let nose = (fw * self.sw + self.n * 0.10 * (1.0 - float * 0.6)).unit(); let u = (u - nose * u.dot(nose)).unit();
+        self.n = (self.n + (m - self.n) * k(9.0, dt)).unit(); let hv = heading(self.h); let fw = (hv - self.n * hv.dot(self.n)).unit(); let r = fw.cross(self.n); let roll = self.edge * 0.74 * (sp / 11.0).clamp(0.3, 1.0); let cut = ease(0.15, 1.3, self.edge.abs()); let edge = ease(0.3, 1.2, self.edge.abs()); let _ = cut; self.trench = mix(self.trench, mix(self.sink * 1.3 + 0.03, (self.sink * 0.8 - 0.04).max(0.0) + mix(0.15, 0.105, groom), edge), k(12.0, dt));                       // flat, the whole base packs the snow; on edge, only the edge bites
+         self.carved(sp, dt); let u = self.n * roll.cos() + r * roll.sin(); let nose = (fw * self.sw + self.n * 0.10 * (1.0 - float * 0.6)).unit(); let u = (u - nose * u.dot(nose)).unit();
         self.q = self.q.toward(Q::basis(nose.cross(u), nose, u), k(14.0, dt)); self.crouch += ((0.28 + self.charge * 0.5 + tuck * 0.4 + self.edge.abs() * 0.34 + brake * 0.2).clamp(0.0, 1.0) - self.crouch) * k(7.0, dt);
         if up { self.lift_off(); self.last_rail = 0; self.say(ev::AIR, 0.0, 0.0, 0.0); } let s = -self.p.z; if (end > 0.0 || s > crate::peak::FOOT - 40.0) && self.v.len() < 1.0 || s > crate::peak::FOOT + 160.0 { self.state = State::Done; self.say(ev::DONE, home, 0.0, 0.0); }
     }

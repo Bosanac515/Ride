@@ -93,8 +93,8 @@ fn clear(p: V3, a: V3, b: V3, r: f64, fallback: V3) -> V3 {
     let d = b - a; let t = ((p - a).dot(d) / d.dot(d).max(1e-6)).clamp(0.0, 1.0); let q = a + d * t; let o = p - q; let l = o.len();
     if l >= r { p } else if l > 1.0 { q + o * (r / l) } else { q + fallback * r }
 }
-/// Bones: thirteen for the body, and two for what the hands hold (ski poles, the outriggers of a sit-ski)
-pub const BONES: usize = 15;
+/// Bones: thirteen for the body, two for what the hands hold (ski poles, the outriggers of a sit-ski), and how far each ski moves when they tip side by side
+pub const BONES: usize = 16;
 /// How the body is standing: on what, in which style, and what it is playing at
 #[derive(Clone, Copy, Default)]
 pub struct Way { pub family: u8, pub style: u8, pub layback: f64, pub tweak: f64, pub pedal: f64, pub wing: bool, pub sit: bool }
@@ -104,6 +104,7 @@ const WING: u8 = 8;
 const CHAIR: u8 = 9;
 fn set(out: &mut [f32], i: usize, q: Q, from: V3, to: V3) { let o = to - q.rot(from); for (k, x) in [q.v.x, q.v.y, q.v.z, q.w, o.x, o.y, o.z, 0.0].iter().enumerate() { out[i * 8 + k] = *x as f32; } }
 pub fn pose(s: &Seen, t: f64, way: Way, out: &mut [f32]) {
+    set(out, 15, Q::default(), V3::default(), V3::default());
     if way.sit { facing(s, t, Way { family: CHAIR, ..way }, out); return; }
     if way.wing { facing(s, t, Way { family: WING, ..way }, out); return; }
     if way.family == family::BOARD { sideways(s, t, way, out); set(out, 13, Q::default(), V3::default(), v(0.0, 0.0, -900.0)); set(out, 14, Q::default(), V3::default(), v(0.0, 0.0, -900.0)); } else { facing(s, t, way, out); }
@@ -141,6 +142,8 @@ fn facing(s: &Seen, t: f64, way: Way, out: &mut [f32]) {
         if g > 0.0 && fam != AIRBOARD { let want = match s.reach { 1 => (-1.0, v(14.0, -18.0, 26.0)), 2 => (1.0, v(-24.0, 20.0, 34.0)), 3 => (1.0, v(20.0, 26.0, 24.0)), _ => (-1.0, v(20.0, -26.0, 24.0)) }; let to = if fam >= SCOOT { v(want.1.x * 0.6, want.0 * 24.0, pel.z - 16.0) } else { want.1 };
             if want.0 == sd { *h = h.lerp(to + v(way.tweak * 8.0, 0.0, -way.tweak * 6.0), g); } else { *h = *h + v(-4.0, sd * (8.0 + way.tweak * 20.0), 20.0 + way.tweak * 24.0) * g; } }
     }
+    // skis tip each about its own middle, side by side on the snow, so the inside leg folds and the outside one reaches. Boots stay flat on whatever they are clipped to
+    let clipped = matches!(fam, SKIS | MONO | SKWAL); if clipped { let slide = if fam == SKIS { (v(tip.cos(), 0.0, -tip.sin()) - v(1.0, 0.0, 0.0)) * 13.0 } else { V3::default() }; set(out, 15, Q::default(), V3::default(), slide); for (k, f) in feet.iter_mut().enumerate() { let to = turn.rot(*f) + slide * if k == 0 { -1.0 } else { 1.0 }; *f = turn.conj().rot(low + stay.conj().rot(to - low)); } }
     if way.tweak > 0.0 { pel.x += way.tweak * 9.0; for f in &mut feet { f.x -= way.tweak * 12.0; f.z += way.tweak * 16.0; } }
     let p = pel; let rp = qa(Y, lean.min(1.42)); let wa = p + rp.rot(WAIST - PEL); let twist = if fam == AIRBOARD { 0.0 } else { -s.twist * 0.28 };
     let rc = rp * qa(Z, twist) * qa(X, wob) * qa(Y, if fam == AIRBOARD { -0.08 } else { 0.05 + c * 0.14 + g * 0.2 }); let body = |j: V3| wa + rc.rot(j - WAIST);
@@ -151,7 +154,7 @@ fn facing(s: &Seen, t: f64, way: Way, out: &mut [f32]) {
         let j = |q: V3| side(q, sd); let hip = p + rp.rot(j(HP) - PEL); let (knee, foot) = bend(hip, feet[k], th, sh, if fam == AIRBOARD { v(0.2, sd * 0.3, -1.0) } else { v(1.0, sd * knee_out, 0.1) }); legs[k] = (hip, knee, foot);
         let thigh = if k == 0 { 7 } else { 9 }; set(out, thigh, spin * Q::swing(j(KN) - j(HP), knee - hip), j(HP), place(hip)); set(out, thigh + 1, spin * Q::swing(j(AN) - j(KN), foot - knee), j(AN), place(foot));
         // boots sit flat on whatever they stand on, toes forward
-        set(out, if k == 0 { 11 } else { 12 }, spin * qa(Y, if fam == AIRBOARD { 1.45 } else { 0.0 }), j(AN), place(foot));
+        set(out, if k == 0 { 11 } else { 12 }, if clipped { turn } else { spin * qa(Y, if fam == AIRBOARD { 1.45 } else { 0.0 }) }, j(AN), place(foot));
     }
     let chest = (p + rp.rot(v(1.0, 0.0, 6.0)), body(v(-1.0, 0.0, 134.0)));
     for (k, sd) in [1.0, -1.0].into_iter().enumerate() {
