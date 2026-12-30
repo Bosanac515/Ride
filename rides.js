@@ -44,6 +44,11 @@ export const SKILLS = [
   { name: 'Big pop', level: 12, how: 'Hold E as you let go of a fully charged jump.' },
   { name: 'Wingsuit', level: 4, how: 'Press Jump again when you are high off the ground. Up to dive, down to float, Jump to fold it.' },
 ];
+/** The emote wheel, in the order the engine knows them (it counts from 1) */
+export const EMOTES = [
+  { name: 'Wave', level: 1 }, { name: 'Point', level: 1 }, { name: 'Fist pump', level: 1 }, { name: 'Clap', level: 1 },
+  { name: 'Dance', level: 3 }, { name: 'Aeroplane', level: 5 }, { name: 'Take a bow', level: 8 }, { name: 'Unbothered', level: 11 },
+];
 export const need = n => 600 * (n - 1) + 90 * (n - 1) ** 2;                       // XP it takes in all to reach level n
 export const levelOf = xp => { let n = 1; while (n < 40 && xp >= need(n + 1)) n++; return n; };
 export const earned = (score, metres, finished) => Math.round(score / 12 + metres / 5 + (finished ? 150 : 0));

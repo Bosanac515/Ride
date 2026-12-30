@@ -18,7 +18,7 @@ pub struct Event { pub kind: u8, pub a: f64, pub b: f64, pub c: f64, pub p: V3 }
 #[derive(Clone, Copy, Debug)]
 pub struct Stats { pub speed: f64, pub grip: f64, pub float: f64, pub pop: f64, pub spin: f64 }
 impl Default for Stats { fn default() -> Stats { Stats { speed: 1.0, grip: 1.0, float: 1.0, pop: 1.0, spin: 1.0 } } }
-pub mod ev { pub const CARVE: u8 = 21; pub const TRICK: u8 = 1; pub const LAND: u8 = 2; pub const CRASH: u8 = 3; pub const AIR: u8 = 4; pub const RAIL: u8 = 5; pub const BOLT: u8 = 6; pub const STICKER: u8 = 7; pub const PAD: u8 = 8; pub const CLOSE: u8 = 9; pub const SNOWMAN: u8 = 10; pub const DONE: u8 = 11; pub const CAUGHT: u8 = 12; pub const TIME: u8 = 13; pub const POP: u8 = 14; pub const DROP: u8 = 15; pub const CRACK: u8 = 16; pub const SAFE: u8 = 17; pub const AIRBAG: u8 = 18; pub const JUMP: u8 = 19; pub const LOST: u8 = 20; pub const SKILL: u8 = 22; }
+pub mod ev { pub const CARVE: u8 = 21; pub const TRICK: u8 = 1; pub const LAND: u8 = 2; pub const CRASH: u8 = 3; pub const AIR: u8 = 4; pub const RAIL: u8 = 5; pub const BOLT: u8 = 6; pub const STICKER: u8 = 7; pub const PAD: u8 = 8; pub const CLOSE: u8 = 9; pub const SNOWMAN: u8 = 10; pub const DONE: u8 = 11; pub const CAUGHT: u8 = 12; pub const TIME: u8 = 13; pub const POP: u8 = 14; pub const DROP: u8 = 15; pub const CRACK: u8 = 16; pub const SAFE: u8 = 17; pub const AIRBAG: u8 = 18; pub const JUMP: u8 = 19; pub const LOST: u8 = 20; pub const SHOW: u8 = 23; pub const SKILL: u8 = 22; }
 /// What you have learned. Each is a bit in `Rider::skills`; the page says which are unlocked
 pub mod skill { pub const SLASH: u32 = 0; pub const BUTTER: u32 = 1; pub const TWEAK: u32 = 2; pub const LAYBACK: u32 = 3; pub const BIGPOP: u32 = 4; pub const WING: u32 = 5; }
 /// What you are riding, which decides how you stand on it: a snowboard, two skis, a monoski, a skwal, a snowscoot, something with a seat, a sit-ski, an airboard
@@ -35,18 +35,25 @@ pub struct Rider {
     pub flow: f64, pub burning: bool, pub score: f64, pub combo: u32, pub chain: f64, last: Trick, pub best: f64, pub best_trick: f64, pub time: f64, pub got: [bool; 8], pub events: Vec<Event>, pub tricks: u32, pub falls: u32, pub top: f64, pub big_air: f64,
     pub sink: f64, pub packed: f64, pub steep: f64, from_y: f64, pub big_drop: f64, pub fresh: f64, pub fell_y: f64, pub first: bool, pub longest_grind: f64, pub clean: u32, pub grabs: u8, pub flee: bool,
     pub kit: Stats, pub trench: f64, pub groom: f64, hold: f64, pub carving: f64,
-    pub family: u8, pub style: u8, pub skills: u32, pub butter: f64, buttering: bool, pub slash: f64, slash_way: f64, cool: f64, pub layback: f64, laid: f64, pub tweak: f64, tweaked: f64, skill_was: bool, pub wing: bool, jump_was: bool, soared: f64,
+    pub family: u8, pub style: u8, pub skills: u32, pub butter: f64, buttering: bool, pub slash: f64, slash_way: f64, cool: f64, pub layback: f64, laid: f64, pub tweak: f64, tweaked: f64, skill_was: bool, pub wing: bool, jump_was: bool, soared: f64, pub emote: u8, pub emote_t: f64, showed: bool,
 }
+/// How long each emote lasts. 0 is not doing one
+pub const EMOTES: [f64; 9] = [0.0, 2.6, 2.4, 2.8, 3.0, 5.2, 3.6, 2.6, 3.4];
 pub fn heading(h: f64) -> V3 { v(h.sin(), 0.0, -h.cos()) }                      // 0 is straight downhill
 fn near(a: V3, b: V3, t: V3, r: f64) -> bool { if (b.z - t.z).abs() > r + 1.0 { return false; } let _ = a; (b + UP * 0.9 - t).len() < r }
 
 impl Rider {
     pub fn new(w: &World) -> Rider {
         let y = w.height(0.0, -2.0); let n = w.normal(0.0, -2.0); let f = (v(0.0, 0.0, -1.0) - n * -n.z).unit();
-        Rider { p: v(0.0, y, -2.0), v: f * 9.0, h: 0.0, sw: 1.0, state: State::Ride, q: Q::basis(f.cross(n), f, n), n, edge: 0.0, lean: 0.0, crouch: 0.25, charge: 0.0, slide: 0.0, w: [0.0; 2], spin: 0.0, flip: 0.0, air: 0.0, grab: 0.0, grab_name: 0, grab_time: 0.0, down: 0.0, ghost: 0.0, boost: 0.0, rail: None, last_rail: 0, u: 0.0, off: V3::default(), turn: 0.0, grind: 0.0, across: 0.0, press: 0.0, grind_name: 0, from: 1.0, held: None, tip: V3::default(), finish: false, flow: 0.35, burning: false, score: 0.0, combo: 0, chain: 0.0, last: Trick::default(), best: 0.0, best_trick: 0.0, time: 0.0, got: [false; 8], events: vec![], tricks: 0, falls: 0, top: 0.0, big_air: 0.0, sink: 0.0, packed: 0.0, steep: 0.0, from_y: 0.0, big_drop: 0.0, fresh: 0.0, fell_y: 0.0, first: true, longest_grind: 0.0, clean: 0, grabs: 0, flee: false, kit: Stats::default(), trench: 0.0, groom: 0.0, hold: 0.0, carving: 0.0, family: 0, style: 0, skills: 0, butter: 0.0, buttering: false, slash: 0.0, slash_way: 1.0, cool: 0.0, layback: 0.0, laid: 0.0, tweak: 0.0, tweaked: 0.0, skill_was: false, wing: false, jump_was: false, soared: 0.0 }
+        Rider { p: v(0.0, y, -2.0), v: f * 9.0, h: 0.0, sw: 1.0, state: State::Ride, q: Q::basis(f.cross(n), f, n), n, edge: 0.0, lean: 0.0, crouch: 0.25, charge: 0.0, slide: 0.0, w: [0.0; 2], spin: 0.0, flip: 0.0, air: 0.0, grab: 0.0, grab_name: 0, grab_time: 0.0, down: 0.0, ghost: 0.0, boost: 0.0, rail: None, last_rail: 0, u: 0.0, off: V3::default(), turn: 0.0, grind: 0.0, across: 0.0, press: 0.0, grind_name: 0, from: 1.0, held: None, tip: V3::default(), finish: false, flow: 0.35, burning: false, score: 0.0, combo: 0, chain: 0.0, last: Trick::default(), best: 0.0, best_trick: 0.0, time: 0.0, got: [false; 8], events: vec![], tricks: 0, falls: 0, top: 0.0, big_air: 0.0, sink: 0.0, packed: 0.0, steep: 0.0, from_y: 0.0, big_drop: 0.0, fresh: 0.0, fell_y: 0.0, first: true, longest_grind: 0.0, clean: 0, grabs: 0, flee: false, kit: Stats::default(), trench: 0.0, groom: 0.0, hold: 0.0, carving: 0.0, family: 0, style: 0, skills: 0, butter: 0.0, buttering: false, slash: 0.0, slash_way: 1.0, cool: 0.0, layback: 0.0, laid: 0.0, tweak: 0.0, tweaked: 0.0, skill_was: false, wing: false, jump_was: false, soared: 0.0, emote: 0, emote_t: 0.0, showed: false }
+    }
+    /// Wave, dance and so on. In the air it is worth something, once a jump
+    pub fn play(&mut self, id: u8) {
+        if id == 0 || id as usize >= EMOTES.len() || !matches!(self.state, State::Ride | State::Air | State::Grind | State::Done) || self.grab > 0.0 { return; }
+        self.emote = id; self.emote_t = 0.0; if self.state == State::Air && !self.showed && self.air < 9.0 && !self.first { self.showed = true; self.score += 120.0; self.flow = (self.flow + 0.10).min(1.0); self.say(ev::SHOW, id as f64, 120.0, 0.0); }
     }
     fn say(&mut self, kind: u8, a: f64, b: f64, c: f64) { let p = self.p; self.events.push(Event { kind, a, b, c, p }); }
-    pub fn lift_off(&mut self) { self.from_y = self.p.y; self.state = State::Air; self.charge = 0.0; self.spin = 0.0; self.flip = 0.0; self.air = 0.0; self.w = [0.0; 2]; self.grab = 0.0; self.grab_name = 0; self.grab_time = 0.0; self.from = self.sw; self.burning = false; self.wing = false; self.drop_skills(); }
+    pub fn lift_off(&mut self) { self.from_y = self.p.y; self.state = State::Air; self.charge = 0.0; self.spin = 0.0; self.flip = 0.0; self.air = 0.0; self.w = [0.0; 2]; self.grab = 0.0; self.grab_name = 0; self.grab_time = 0.0; self.from = self.sw; self.burning = false; self.wing = false; self.showed = false; self.drop_skills(); }
     fn drop_skills(&mut self) { if self.buttering { self.butter = wrap(self.butter); } self.buttering = false; self.slash = 0.0; self.layback = 0.0; self.laid = 0.0; self.tweak = 0.0; self.tweaked = 0.0; }
     pub fn can(&self, k: u32) -> bool { self.skills >> k & 1 == 1 }
     fn seated(&self) -> bool { self.family >= family::SCOOT }
@@ -82,6 +89,7 @@ impl Rider {
     pub fn times(&self) -> f64 { (1.0 + 0.5 * self.combo.saturating_sub(1) as f64).min(5.0) }
 
     pub fn step(&mut self, w: &mut World, keys: Keys, dt: f64) {
+        if self.emote > 0 { self.emote_t += dt; if self.emote_t > EMOTES[self.emote as usize] || self.state == State::Down || self.grab > 0.0 { self.emote = 0; } }
         if self.state == State::Done { return; } if self.state == State::Perch { if keys.jump { self.lift_off(); self.v = v(0.0, 1.2, -3.2); self.say(ev::JUMP, 0.0, 0.0, 0.0); } return; } self.time += dt; self.boost = (self.boost - dt).max(0.0); self.ghost = (self.ghost - dt).max(0.0); let was = self.p; if self.combo > 0 && self.state == State::Ride { self.chain -= dt / 7.0; if self.chain <= 0.0 { self.combo = 0; } }
         match self.state { State::Ride if w.mode == Mode::Peak => self.surf(w, keys, dt), State::Ride => self.ride(w, keys, dt), State::Grind => self.slide_rail(keys, dt), State::Air => { if self.fly(w, keys, dt) { return; } } _ => self.tumble(w, dt) }
         self.top = self.top.max(self.v.len());

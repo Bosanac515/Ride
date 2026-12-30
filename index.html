@@ -31,8 +31,8 @@
 <p id="state" role="status"><noscript>The game needs JavaScript. The rest of the site works without it.</noscript></p>
 <div id="xp"><b></b><span></span><i><u></u></i></div>
 <div class="go"><button id="play" type="button" disabled>Loading</button><button id="again" type="button" hidden>Again</button><button id="other" type="button" hidden>Change run</button><button id="snap" type="button" hidden>Photo</button><button id="gearup" type="button">Boards, skis, gear</button></div>
-<dl class="keys kbd"><div><dt>Left, right</dt><dd>Turn. In the air, spin.</dd></div><div><dt>Up, down</dt><dd>Tuck, brake. In the air, flip.</dd></div><div><dt>Space</dt><dd>Hold, then let go to pop.</dd></div><div><dt>Shift</dt><dd>Boost. In the air, grab.</dd></div><div><dt>E</dt><dd>Skills, as you learn them.</dd></div><div><dt>C</dt><dd>Look behind you.</dd></div><div><dt>V</dt><dd>Through your eyes, or behind.</dd></div><div><dt>N</dt><dd>Next song.</dd></div></dl>
-<dl class="keys touch"><div><dt>Drag</dt><dd>Turn. In the air, spin and flip.</dd></div><div><dt>Jump</dt><dd>Hold, then let go to pop.</dd></div><div><dt>Boost</dt><dd>Hold it. In the air, it grabs.</dd></div><div><dt>Skill</dt><dd>See Gear for what it does.</dd></div></dl>
+<dl class="keys kbd"><div><dt>Left, right</dt><dd>Turn. In the air, spin.</dd></div><div><dt>Up, down</dt><dd>Tuck, brake. In the air, flip.</dd></div><div><dt>Space</dt><dd>Hold, then let go to pop.</dd></div><div><dt>Shift</dt><dd>Boost. In the air, grab.</dd></div><div><dt>E</dt><dd>Skills, as you learn them.</dd></div><div><dt>T</dt><dd>Hold for the emote wheel. Tap to repeat.</dd></div><div><dt>C</dt><dd>Look behind you.</dd></div><div><dt>V</dt><dd>Through your eyes, or behind.</dd></div><div><dt>N</dt><dd>Next song.</dd></div></dl>
+<dl class="keys touch"><div><dt>Drag</dt><dd>Turn. In the air, spin and flip.</dd></div><div><dt>Jump</dt><dd>Hold, then let go to pop.</dd></div><div><dt>Boost</dt><dd>Hold it. In the air, it grabs.</dd></div><div><dt>Skill</dt><dd>See Skills for what it does.</dd></div></dl>
 </main>
 <div id="hud">
 <ol id="goals" hidden></ol>
@@ -44,6 +44,7 @@
 </div>
 <div id="shoot"><span class="kbd">Drag to look around, scroll to zoom.</span><span class="touch">Drag to look around.</span><button id="keep" type="button">Save picture</button><button id="back" type="button">Back</button></div>
 <div id="tools"><button id="detail" type="button">Detail: Auto</button><button id="view" type="button">First person</button><button id="nextsong" type="button">Next song</button><button id="mute" type="button" aria-pressed="false">Sound on</button><button id="stop" type="button">Pause</button></div>
-<button class="pad" id="skill" type="button">Skill</button><button class="pad" id="grab" type="button">Boost</button><button class="pad" id="jump" type="button">Jump</button>
+<div id="wheel" role="menu" aria-label="Emotes" hidden></div>
+<button class="pad" id="emote" type="button">Emote</button><button class="pad" id="skill" type="button">Skill</button><button class="pad" id="grab" type="button">Boost</button><button class="pad" id="jump" type="button">Jump</button>
 </body>
 </html>
