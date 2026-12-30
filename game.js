@@ -1,13 +1,13 @@
 // The page around the mountain: menus, missions, gear, keys and touch, the score, and keeping it smooth. The riding happens in the Rust engine, the drawing in draw.js.
-import { clamp } from './gl.js?v=f1db97c1';
-import { loadEngine, O } from './engine.js?v=f1db97c1';
-import { renderer } from './draw.js?v=f1db97c1';
-import { sound } from './sound.js?v=f1db97c1';
-import { music, SONGS } from './music.js?v=f1db97c1';
-import { ghosts } from './ghost.js?v=f1db97c1';
-import { GEAR, RACKS, LOOKS, key, plain, look, BOARDS } from './gear.js?v=f1db97c1';
-import { RIDES, STATS, STYLES, SKILLS, EMOTES, COST, need, levelOf, earned, points, statsOf, skillBits, shown as rideLook } from './rides.js?v=f1db97c1';
-import { RUN, ENDLESS, JAM, FREE, PEAK, BIG, CHAPTERS, MISSIONS, watch, isOpen, total, trick, trickName, mountainName, today } from './campaign.js?v=f1db97c1';
+import { clamp } from './gl.js?v=e8403115';
+import { loadEngine, O } from './engine.js?v=e8403115';
+import { renderer } from './draw.js?v=e8403115';
+import { sound } from './sound.js?v=e8403115';
+import { music, SONGS } from './music.js?v=e8403115';
+import { ghosts } from './ghost.js?v=e8403115';
+import { GEAR, RACKS, LOOKS, key, plain, look, BOARDS } from './gear.js?v=e8403115';
+import { RIDES, STATS, STYLES, SKILLS, EMOTES, COST, need, levelOf, earned, points, statsOf, skillBits, shown as rideLook } from './rides.js?v=e8403115';
+import { RUN, ENDLESS, JAM, FREE, PEAK, BIG, CHAPTERS, MISSIONS, watch, isOpen, total, trick, trickName, mountainName, today } from './campaign.js?v=e8403115';
 const $ = s => document.querySelector(s), root = document.documentElement, canvas = $('#gl'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches;
 const NAMES = ['Outpost', 'Redactor', 'Augur', 'Ironkeep', 'Loft Lab', 'The Office', 'Snowboard Club', 'Hacking Club'], END = 2840, UI = { menu: 0, playing: 1, paused: 2, finished: 3, photo: 4 };
 const EV = { trick: 1, show: 23, land: 2, crash: 3, air: 4, rail: 5, bolt: 6, sticker: 7, pad: 8, close: 9, snowman: 10, done: 11, caught: 12, time: 13, pop: 14, drop: 15, crack: 16, safe: 17, airbag: 18, jump: 19, lost: 20, carve: 21, skill: 22 };
@@ -52,7 +52,7 @@ async function load() {
   // -------------------------------------------------------------- the emote wheel. Time slows down while it is open, so you can pick without hitting a tree
   const wheel = { open: 0, pick: -1, last: 0, at: 0 }, slots = EMOTES.map((e, i) => { const b = el('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.append(el('b', e.name), el('small', '')); b.addEventListener('pointerdown', ev => { ev.preventDefault(); ev.stopPropagation(); wheel.pick = i; choose(false, true); }); return b; }); $('#wheel').append(...slots);
   const mine = i => EMOTES[i] && EMOTES[i].level <= level();
-  function act(i) { if (!mine(i)) return ears.play('tick'); wheel.last = i; engine.emote(i + 1); ears.play('close'); }
+  function act(i) { if (!mine(i)) return ears.play('tick'); wheel.last = i; engine.emote(i + 1); ears.play(out[O.crowd] > .8 ? 'cheer' : 'close', clamp(out[O.crowd] / 8, .25, .8)); }
   function mark_(i) { if (i === wheel.pick) return; wheel.pick = i; slots.forEach((b, j) => b.classList.toggle('on', j === i)); if (i >= 0) ears.play('tick'); }
   function choose(on_, go) { if (on_ && (ui !== 'playing' || wheel.open)) return; if (!on_ && !wheel.open) return; wheel.open = on_ ? 1 : 0; $('#wheel').hidden = !on_; root.classList.toggle('choosing', on_); if (on_) { wheel.at = performance.now(); wheel.pick = -1; slots.forEach((b, i) => { b.className = mine(i) ? '' : 'shut'; b.lastChild.textContent = mine(i) ? (touch ? '' : `${i + 1}`) : `Level ${EMOTES[i].level}`; }); } else if (go) act(wheel.pick >= 0 ? wheel.pick : performance.now() - wheel.at < 260 ? wheel.last : -1); }
   const aim = (x, y, dead) => { if (wheel.open && Math.hypot(x, y) > dead) mark_((Math.round(Math.atan2(x, -y) / (Math.PI / 4)) + 8) % 8); };
@@ -70,9 +70,9 @@ async function load() {
   const target = () => page === 'missions' || mission ? mission : RUNS[run].id === 'campaign' ? MISSIONS[next()] : { ...RUNS[run], seed: RUNS[run].mode === RUN ? 1 : RUNS[run].mode === PEAK ? peak : any() }, next = () => Math.max(0, MISSIONS.findIndex(m => isOpen(stars, m.id) && !(stars[m.id] & 1)));
   // who you race: their clothes come off the same rack as yours, their rides from the same shop
   let racing = false; const ordinal = n => ['', '1st', '2nd', '3rd', '4th'][n];
-  const rivals = () => [[{ jacket: 1, pants: 0, helmet: 1, trim: 1 }, 'skis'], [{ jacket: 2, pants: 1, helmet: 4, trim: 0 }, 'park'], [{ jacket: 5, pants: 2, helmet: 3, trim: 2 }, 'parkskis']].map(([wears, id]) => ({ ...look({ ...plain, ...wears }), ride: rideLook(RIDES.find(r => r.id === id)) }));
+  const rivals = () => [[{ jacket: 1, pants: 2, helmet: 1, trim: 1, lens: 1 }, 'skis'], [{ jacket: 8, pants: 0, helmet: 0, trim: 3, cut: 1, style: 1, legs: 1, mitts: 1 }, 'park'], [{ jacket: 5, pants: 6, helmet: 3, trim: 2, cut: 2, style: 5, lens: 2, tone: 3 }, 'parkskis']].map(([wears, id]) => ({ ...look({ ...plain, ...wears }), ride: rideLook(RIDES.find(r => r.id === id)) }));
   // the weather is yours to pick for a run. Missions come with their own
-  let sky = store.get('ride-sky') % 3; const skyNow = () => mission || page === 'missions' || RUNS[run].id === 'campaign' ? 0 : sky;
+  let sky = store.get('ride-sky') % 4; const skyNow = () => mission || page === 'missions' || RUNS[run].id === 'campaign' ? 0 : sky;
   function skyRow() { $('#weather').hidden = page !== 'home' || RUNS[run].id === 'campaign'; for (const b of $('#weather').querySelectorAll('button')) b.setAttribute('aria-checked', +b.dataset.sky === sky); }
   $('#weather').addEventListener('click', e => { const to = e.target.dataset.sky; if (to === undefined || +to === sky) return; sky = +to; store.set('ride-sky', sky); ears.wake(); ears.play('tick'); skyRow(); scene(); });
   function fresh() { const t = target(); engine.weather(skyNow()); engine.hour(t.hour ?? -1); engine.famous(t.run ?? -1); mountain(t.mode, t.seed); if (t.time) engine.clock(t.time); if (t.slab !== undefined) engine.slab(t.slab); racing = t.id === 'race'; lifted = t.id === 'lift'; if (lifted) engine.chairlift(); if (racing) { engine.race(3); view.rivals(rivals()); } }
@@ -161,7 +161,7 @@ async function load() {
   function pause() { if (ui !== 'playing' || over) return; clear(); show('paused'); ears.quiet(); $('#title').textContent = 'Paused'; $('#play').textContent = 'Keep riding'; $('#play').hidden = false; $('#other').hidden = $('#snap').hidden = false; $('#again').hidden = false; $('#again').textContent = 'Start over'; $('#gearup').hidden = $('#peak').hidden = $('#tabs').hidden = true; $('#other').textContent = mode === FREE && !mission ? 'End this ride' : 'Leave'; say(''); $('#play').focus(); }
   function resume() { show('playing'); prev = performance.now(); canvas.focus(); }
   function finish() {
-    const o = out, m = o[O.down], score = o[O.score], before = level(), won = score > 0 || m > 30 ? Math.round(earned(score, Math.max(0, m), !!track.home) * (skyNow() ? 1.2 : 1)) + (racing && track.home ? [0, 600, 300, 150, 0][o[O.place]] : 0) : 0, far = !mission && (mode === ENDLESS || mode === FREE); let record = false, line = '', news = []; show('finished'); setTimeout(() => ears.quiet(), 900); root.dataset.page = 'home';
+    const o = out, m = o[O.down], score = o[O.score], before = level(), won = score > 0 || m > 30 ? Math.round(earned(score, Math.max(0, m), !!track.home) * (skyNow() === 1 || skyNow() === 2 ? 1.2 : 1)) + (racing && track.home ? [0, 600, 300, 150, 0][o[O.place]] : 0) : 0, far = !mission && (mode === ENDLESS || mode === FREE); let record = false, line = '', news = []; show('finished'); setTimeout(() => ears.quiet(), 900); root.dataset.page = 'home';
     if (mission) {
       board(); mission.goals.forEach((g, i) => { if (g.end && g.now(o, track) >= g.n) got |= 1 << i; }); const was = total(stars), id = mission.id, fresh_ = got & ~stars[id]; stars[id] |= got; store.set('ride-stars', stars); const now = total(stars); news = key.flatMap(k => GEAR[k].items.filter(i => i[2] > was && i[2] <= now).map(i => i[0])); $('#title').textContent = got & 1 ? ['', 'Done.', 'Nice.', 'Three stars.'][many(got)] : 'So close.';
       line = got & 1 ? fresh_ ? '' : 'You had these already.' : `Still to do: ${mission.goals[0].text.toLowerCase()}.`; if (news.length) line = `New in Gear: ${news.join(', ')}.`; if (got) ears.play('best'); $('#did').replaceChildren(...mission.goals.map((g, i) => el('li', g.text, got >> i & 1 ? 'done' : ''))); const last = id === MISSIONS.length - 1, open = got & 1 && !last && isOpen(stars, id + 1); $('#play').textContent = open ? 'Next mission' : 'Try again'; $('#play').dataset.next = open ? 1 : ''; $('#again').hidden = !open; $('#again').textContent = 'Again'; $('#other').textContent = 'Missions';
@@ -195,7 +195,7 @@ async function load() {
     const n = out[O.counts + 4], ev = engine.view('events', n * 4); let sent = false, won_ = false;
     for (let i = 0; i < n; i++) {
       const [kind, a, b, c] = ev.subarray(i * 4, i * 4 + 4); if (ui !== 'playing') continue;
-      if (kind === EV.trick) { const won = c / 16 | 0, times = (c & 15) / 2, clean = a >= 131072, name = trickName(a % 131072, b); track.tricks.push(trick(a)); won_ = true; pop(name, `+${num(won)}${times > 1 ? `  x${times}` : ''}${clean ? '  Clean landing' : ''}`); ears.play('trick', won); }
+      if (kind === EV.trick) { const won = c / 16 | 0, times = (c & 15) / 2, clean = a >= 131072, name = trickName(a % 131072, b); track.tricks.push(trick(a)); won_ = true; const fans = out[O.crowd]; if (fans > .5) ears.play('cheer', clamp(fans / 8, .25, 1) * clamp(.45 + won / 900, .5, 1)); pop(name, `+${num(won)}${times > 1 ? `  x${times}` : ''}${clean ? '  Clean landing' : ''}`); ears.play('trick', won); }
       else if (kind === EV.land) { if (a > 1.2) ears.play(mode === PEAK ? 'soft' : 'land', a); } else if (kind === EV.crash) { ears.play('crash'); pop('Ate it', ['Shake it off.', 'Snow tastes fine.', 'Up you get.'][Math.random() * 3 | 0], true, 1.3); } else if (kind === EV.rail) { track.rails++; ears.play(a ? 'log' : 'rail'); } else if (kind === EV.bolt) ears.play('bolt'); else if (kind === EV.pad) ears.play('pad'); else if (kind === EV.pop) ears.play('pop');
       else if (kind === EV.sticker) { ears.play('sticker'); pop(`${NAMES[a]} sticker`, `+500  ${b} of 8`); } else if (kind === EV.close) { track.close++; ears.play('close'); if (clock > popup) pop('Close one', '+40', false, .8); } else if (kind === EV.snowman) { ears.play('snowman'); pop('Snowman down', '+150', false, 1.2); }
       else if (kind === EV.drop) { track.drops++; sent = true; if (a > 9) { ears.play('drop'); pop(`${Math.round(a)} m drop`, `+${num(b)}`, false, 1.5); } } else if (kind === EV.jump) { popup = 0; $('#trick').className = ''; ears.play('jump'); } else if (kind === EV.crack) { ears.play('crack'); pop('It let go', 'Point it straight down, or get out to the side', true, 3); }

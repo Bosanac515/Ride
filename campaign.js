@@ -1,5 +1,5 @@
 // Twenty-five missions in five chapters: fifteen around the resort, then ten on the Grand Mountain. Each has one goal you must reach and two extras; every goal is worth a star, and stars unlock gear.
-import { O } from './engine.js?v=f1db97c1';
+import { O } from './engine.js?v=e8403115';
 export const RUN = 0, ENDLESS = 1, JAM = 2, FREE = 3, PEAK = 4, BIG = 5;
 const GRABS = ['', 'Indy', 'Melon', 'Nose grab', 'Tail grab'], GRINDS = ['', '50-50', 'Boardslide', 'Nose press', 'Tail press'], num = n => Math.round(n).toLocaleString('en-US');
 // The engine sends each trick as one number
@@ -30,24 +30,24 @@ export const CHAPTERS = [
   ] },
   { name: 'Backcountry', missions: [
     { name: 'First tracks', mode: PEAK, seed: 5045, hour: 1.05, slab: -1, brief: 'Nobody has been here yet. Jump out, and find the helicopter in the valley.', goals: [home('Ride down to the helicopter'), powder(2000), falls(1, 'Fall once at most')] },
-    { name: 'Cliff notes', mode: PEAK, seed: 4036, hour: 1.8, slab: -1, brief: 'Look for the dark edges. Go off them straight, and land in deep snow.', goals: [drop(12), count('Land 4 drops', 4, 'drops'), drop(30)] },
-    { name: 'Tree line', mode: PEAK, seed: 8072, hour: .35, slab: -1, brief: 'Halfway down, the woods begin. Thread the needle.', goals: [home('Ride down to the helicopter'), count('Pass 6 trees up close', 6, 'close'), falls(0, 'Don’t fall')] },
+    { name: 'Cliff notes', mode: PEAK, seed: 4036, hour: 1.25, slab: -1, brief: 'Look for the dark edges. Go off them straight, and land in deep snow.', goals: [drop(12), count('Land 4 drops', 4, 'drops'), drop(30)] },
+    { name: 'Tree line', mode: PEAK, seed: 8072, hour: .7, slab: -1, brief: 'Halfway down, the woods begin. Thread the needle.', goals: [home('Ride down to the helicopter'), count('Pass 6 trees up close', 6, 'close'), falls(0, 'Don’t fall')] },
     { name: 'It’s moving', mode: PEAK, seed: 7063, hour: 1.2, slab: 520, brief: 'The slope is loaded. When it lets go, point it straight down or cut out to the side.', goals: [count('Get away from the avalanche', 1, 'safe'), fast(75), { text: 'Don’t use your airbag', n: 1, end: true, now: (o, t) => t.home && o[O.airbag] ? 1 : 0 }] },
-    { name: 'The whole mountain', mode: PEAK, seed: 11099, hour: 2.55, brief: 'Everything you know, top to bottom, before the light goes.', goals: [points(6000), quick(160), count('Land a trick off a cliff', 1, 'sent')] },
+    { name: 'The whole mountain', mode: PEAK, seed: 11099, hour: 2.0, brief: 'Everything you know, top to bottom, before the light goes.', goals: [points(6000), quick(160), count('Land a trick off a cliff', 1, 'sent')] },
   ] },
   // the Grand Mountain: famous North American runs on one peak (game versions, shaped from what each is known for)
   { name: 'Grand Mountain', missions: [
     { name: 'Al’s Run', mode: PEAK, seed: 2027, run: 0, hour: 1.05, slab: -1, brief: 'Taos, New Mexico. A long, steep field of bumps. Keep your knees loose.', goals: [home('Ride down to the village'), land('Land 3 tricks off the bumps', 3, () => 1), falls(1, 'Fall once at most')] },
     { name: 'Highland Bowl', mode: PEAK, seed: 2027, run: 1, hour: 0.85, slab: -1, brief: 'Aspen Highlands, Colorado. A wide open dish of deep snow above the trees.', goals: [home('Ride down to the village'), powder(1500), points(4000)] },
     { name: 'KT-22', mode: PEAK, seed: 2027, run: 2, hour: 1.2, slab: -1, brief: 'Palisades Tahoe, California. Ribs, rolls and two little cliffs. Pick your own line.', goals: [home('Ride down to the village'), count('Land 2 drops', 2, 'drops'), fast(65)] },
-    { name: 'Tuckerman Ravine', mode: PEAK, seed: 2027, run: 3, hour: 0.35, slab: -1, brief: 'Mount Washington, New Hampshire. One huge steep headwall. Point it and hang on.', goals: [home('Ride down to the village'), fast(75), falls(0, 'Don’t fall')] },
+    { name: 'Tuckerman Ravine', mode: PEAK, seed: 2027, run: 3, hour: 0.75, slab: -1, brief: 'Mount Washington, New Hampshire. One huge steep headwall. Point it and hang on.', goals: [home('Ride down to the village'), fast(75), falls(0, 'Don’t fall')] },
     { name: 'Delirium Dive', mode: PEAK, seed: 2027, run: 4, hour: 1.8, slab: -1, brief: 'Sunshine Village, Alberta. Drop off the cornice into a steep, wide gully.', goals: [home('Ride down to the village'), drop(4), quick(170)] },
   ] },
   { name: 'Legends', missions: [
     { name: 'Saudan Couloir', mode: PEAK, seed: 2027, run: 5, hour: 1.2, slab: -1, brief: 'Whistler Blackcomb, British Columbia. A winding, walled chute. Turn early.', goals: [home('Ride down to the village'), falls(1, 'Fall once at most'), points(5000)] },
     { name: 'Big Couloir', mode: PEAK, seed: 2027, run: 6, hour: 1.05, slab: -1, brief: 'Big Sky, Montana. Long, narrow and very steep. No room for big turns.', goals: [home('Ride down to the village'), fast(70), falls(0, 'Don’t fall')] },
-    { name: 'Christmas Chute', mode: PEAK, seed: 2027, run: 9, hour: 2.55, slab: -1, brief: 'Alyeska, Alaska. A snaking chute in the evening light, deep all the way.', goals: [home('Ride down to the village'), powder(2200), quick(160)] },
-    { name: 'McConkey’s', mode: PEAK, seed: 2027, run: 8, hour: 1.8, slab: -1, brief: 'Park City, Utah. Three cliff bands, one above the other. Send them.', goals: [home('Ride down to the village'), drop(9), count('Land 3 drops', 3, 'drops')] },
+    { name: 'Christmas Chute', mode: PEAK, seed: 2027, run: 9, hour: 2.0, slab: -1, brief: 'Alyeska, Alaska. A snaking chute in the evening light, deep all the way.', goals: [home('Ride down to the village'), powder(2200), quick(160)] },
+    { name: 'McConkey’s', mode: PEAK, seed: 2027, run: 8, hour: 1.15, slab: -1, brief: 'Park City, Utah. Three cliff bands, one above the other. Send them.', goals: [home('Ride down to the village'), drop(9), count('Land 3 drops', 3, 'drops')] },
     { name: 'Corbet’s Couloir', mode: PEAK, seed: 2027, run: 7, hour: 0.85, slab: -1, brief: 'Jackson Hole, Wyoming. It starts with a jump into the couloir. There is no other way in.', goals: [home('Ride down to the village'), drop(6), falls(0, 'Don’t fall')] },
   ] },
 ];

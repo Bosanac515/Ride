@@ -35,7 +35,9 @@ pub struct Prop { pub kind: u8, pub p: V3, pub yaw: f64, pub pitch: f64, pub sca
 pub struct Lift { pub s0: f64, pub side: f64, pub tops: Vec<V3> }
 
 /// The order of the shapes in props.mesh
-pub mod shape { pub const PINE: [u8; 3] = [0, 3, 6]; pub const LARCH: u8 = 9; pub const ROCK: [u8; 3] = [10, 11, 12]; pub const ROCK_FAR: u8 = 13; pub const CABIN: u8 = 14; pub const PYLON: u8 = 15; pub const CHAIR: u8 = 16; pub const LAMP: u8 = 17; pub const FENCE: u8 = 18; pub const SNOWMAN: u8 = 19; pub const ARCH: u8 = 20; pub const FLAG_R: u8 = 21; pub const FLAG_B: u8 = 22; pub const CABLE: u8 = 23; pub const GROOMER: u8 = 24; pub const COUNT: usize = 25; pub const HELI: u8 = 26; pub const ROTOR: u8 = 27; pub const TAIL: u8 = 28; }
+pub mod shape { pub const PINE: [u8; 3] = [0, 3, 6]; pub const LARCH: u8 = 9; pub const ROCK: [u8; 3] = [10, 11, 12]; pub const ROCK_FAR: u8 = 13; pub const CABIN: u8 = 14; pub const PYLON: u8 = 15; pub const CHAIR: u8 = 16; pub const LAMP: u8 = 17; pub const FENCE: u8 = 18; pub const SNOWMAN: u8 = 19; pub const ARCH: u8 = 20; pub const FLAG_R: u8 = 21; pub const FLAG_B: u8 = 22; pub const CABLE: u8 = 23; pub const GROOMER: u8 = 24; pub const COUNT: usize = 25; pub const HELI: u8 = 26; pub const ROTOR: u8 = 27; pub const TAIL: u8 = 28;
+    /// People: each has a lighter copy right after it for when they are far off. Then the things that brighten the place up
+    pub const BOARDER: u8 = 29; pub const SKIER: u8 = 31; pub const FANS: [u8; 4] = [33, 35, 37, 39]; pub const BANNER: u8 = 41; pub const HOTAIR: u8 = 42; pub const GLIDER: u8 = 43; pub const BIRD: u8 = 44; pub const PARASOL: u8 = 46; pub const BUNTING: u8 = 47; pub const SEATED: u8 = 48; pub const LAST: u8 = 49; }
 
 impl Rail {
     pub fn top(&self, u: f64) -> V3 {
@@ -50,7 +52,7 @@ pub struct World {
     pub peak: Peak, pub mode: Mode, seed: u32, lat: Vec<f64>, rng: Rng,
     rows: Vec<Row>, made: i64,                                   // rows made so far, one per metre
     pub kickers: VecDeque<Kicker>, pub rails: VecDeque<Rail>, pub bolts: VecDeque<Bolt>, pub pads: VecDeque<Pad>, pub stickers: Vec<(f64, V3)>,
-    pub decor: VecDeque<Prop>, pub lifts: VecDeque<Lift>, slalom: VecDeque<(f64, f64, f64)>, // decor: things placed by hand. slalom: stretches of trees on the trail (from, to, how wild)
+    pub decor: VecDeque<Prop>, pub lifts: VecDeque<Lift>, pub slalom: VecDeque<(f64, f64, f64)>, // decor: things placed by hand. slalom: stretches of trees on the trail (from, to, how wild)
     bins: Vec<[u8; 14]>, binned: Vec<i64>, kick_ring: Vec<Kicker>, kick_n: usize,
     cliffs: VecDeque<(f64, f64)>, plan: VecDeque<(f64, f64, f64, f64)>, planned: f64, last: u8, next_lift: f64, sections: u32, width: f64, rail_ids: u32,
     pub ask_hour: f64, pub ask_run: Option<usize>, pub weather: u8, pub slab_props: Vec<Vec<Prop>>, pub slab_of: Vec<i64>, phase: [f64; 2],
@@ -73,7 +75,7 @@ impl World {
     }
     pub fn endless(&self) -> bool { self.mode != Mode::Run }
     /// Time of day at a place on the mountain
-    pub fn hour(&self, s: f64) -> f64 { let s = s.max(0.0); if self.weather == 1 { return 4.0; } match self.mode { Mode::Run => 1.86 + 2.14 * ease(120.0, 1750.0, s), Mode::Endless => 0.12 + s / 1050.0, Mode::Jam => 4.0, Mode::Free => 0.95 + s / 2300.0, Mode::Peak => self.peak.hour, Mode::Big => 3.0 + s / 2600.0 } }
+    pub fn hour(&self, s: f64) -> f64 { let s = s.max(0.0); if self.weather == 1 { return 4.0; } if self.weather == 3 { return 2.02; } match self.mode { Mode::Run => 0.86 + 1.20 * ease(1500.0, 2650.0, s), Mode::Endless => 0.72 + s / 3200.0, Mode::Jam => 1.06, Mode::Free => 0.90 + s / 6400.0, Mode::Peak => self.peak.hour, Mode::Big => 0.98 + s / 6000.0 } }
     pub fn storm(&self, s: f64) -> f64 { if self.weather == 2 { return 0.80 + 0.14 * (s / 130.0).sin() + 0.06 * (s / 41.0).sin(); } if self.mode != Mode::Endless { return 0.0; } let q = (s - 2300.0).rem_euclid(4100.0); if s < 2300.0 { 0.0 } else { ease(0.0, 160.0, q) * (1.0 - ease(520.0, 760.0, q)) } }
     pub fn sun(&self, s: f64) -> V3 { sky::light(self.hour(s)) }
 
@@ -126,6 +128,7 @@ impl World {
     fn rail(&mut self, s: f64, d: f64, l: f64, kind: Kind) { let h = if kind == Kind::Log { 0.66 } else { 0.74 }; self.kick(s - 0.75, d, 1.05, 16.0, h * 0.95, 0.0, true); self.rail_ids += 1; self.rails.push_back(Rail { id: self.rail_ids, s, d, l, kind, h, a: V3::default(), b: V3::default() }); }
 
     // ---------------------------------------------------------- making more of it
+    pub fn shape_at(&self, s: f64) -> (f64, f64, f64, f64) { if self.endless() { self.plan_at(s) } else { (18.0, 0.0, 0.0, 1.0) } }
     pub fn made_to(&self) -> f64 { (self.made - 1) as f64 }
     pub fn extend(&mut self, to: f64) {
         while self.planned < to + 420.0 { self.section(); }
@@ -163,6 +166,8 @@ impl World {
         for i in 0..14 { put(FENCE, 1218.0 + i as f64 * 4.0, 22.5, 0.0, 1.0, 0.0); put(FENCE, 1218.0 + i as f64 * 4.0, -22.5, PI, 1.0, 0.0); }
         for i in 0..8 { let s = 1755.0 + i as f64 * 14.0; put(if i % 2 == 0 { FLAG_R } else { FLAG_B }, s, 8.5, 0.4, 1.0, 0.0); put(if i % 2 == 0 { FLAG_B } else { FLAG_R }, s, -9.2, 0.4, 1.0, 0.0); }
         put(GROOMER, 316.0, -23.0, 0.5, 1.1, 2.6); put(GROOMER, 2030.0, 24.0, -0.35, 1.1, 2.6); put(ARCH, 8.0, 0.0, 0.0, 1.0, 0.0);
+        for &(s, d) in &[(26.0, -26.0), (690.0, 28.0), (1262.0, 30.0), (1700.0, -30.0), (2212.0, 29.0)] { self.terrace(s, d); }
+        for &(s, long, n) in &[(14.0, 16.0, 8), (330.0, 22.0, 10), (760.0, 26.0, 12), (1380.0, 24.0, 12), (1640.0, 28.0, 14), (2160.0, 20.0, 8), (END - 80.0, 44.0, 22)] { self.crowd(s, long, 12.4, 16.2, n); } for &(s, n) in &[(16.0, 3), (742.0, 4), (1622.0, 5), (END - 96.0, 4)] { self.dress(s, 10.6, n, 9.0); }
         self.next_lift = f64::INFINITY; for &(s, n, sd) in &[(330.0, 9, 1.0), (1330.0, 8, -1.0), (1960.0, 7, -1.0)] { self.lifts.push_back(Lift { s0: s, side: sd, tops: vec![V3::default(); n] }); }
     }
 
@@ -171,6 +176,14 @@ impl World {
         let mut a = (18.0, 0.0, 0.0, 1.0); for &(from, w, g, wl) in self.plan.iter() { if s < from - 24.0 { break; } let t = ease(from - 24.0, from + 24.0, s); a = (mix(a.0, w, t), 0.0, mix(a.2, g, t), mix(a.3, wl, t)); } a
     }
     fn arc(&mut self, s: f64, d: f64, h: f64, speed: f64, slope: f64, n: usize) { for i in 0..n { let t = 0.30 + i as f64 * 0.24; let up = h + speed * slope * t - 6.3 * t * t; self.bolts.push_back(Bolt { s: s + speed * t, p: v(d, (up + 0.30 * speed * t + 0.9).max(1.2), 0.0), got: false }); } }
+    /// A few people at the side of the run with something to shout about. They look up the hill, at whoever is coming
+    fn crowd(&mut self, s: f64, long: f64, from: f64, to: f64, n: usize) {
+        let mut g = Rng((s * 7.0) as u32 ^ self.seed ^ 0x5EED); for i in 0..n { let sd = if i % 2 == 0 { 1.0 } else { -1.0 }; let (at, d) = (s + g.f() * long, sd * g.range(from, to)); let kind = shape::FANS[[0, 0, 1, 1, 2, 3, 3][g.pick(7)]]; let yaw = (sd).atan2(-0.35 - g.f() * 0.5) + g.side() * 0.25; let tint = g.f(); self.decor.push_back(Prop { r: 0.0, h: -5.0, tint, ..prop(kind, v(d, -0.06, -at), yaw, 0.94 + g.f() * 0.12) }); }
+    }
+    /// Tall flags either side, in matching colours
+    fn dress(&mut self, s: f64, d: f64, n: usize, gap: f64) { let mut g = Rng((s * 3.0) as u32 ^ self.seed ^ 0xF1A6); let tint = g.f(); for i in 0..n { for sd in [-1.0, 1.0] { self.decor.push_back(Prop { r: 0.0, h: -5.0, tint, ..prop(shape::BANNER, v(d * sd, -0.1, -(s + i as f64 * gap)), if sd > 0.0 { PI } else { 0.0 }, 1.0) }); } } }
+    /// Somewhere to sit outside a cabin, and people sitting it out
+    fn terrace(&mut self, s: f64, d: f64) { let mut g = Rng((s * 5.0) as u32 ^ self.seed ^ 0xCAFE); let sd = sign(d); for i in 0..2 { let tint = g.f(); self.decor.push_back(Prop { r: 0.0, h: -5.0, tint, ..prop(shape::PARASOL, v(d - sd * (6.4 + i as f64 * 0.6), -0.05, -(s - 5.0 + i as f64 * 6.5)), g.range(0.0, 1.0), 1.0) }); } let tint = g.f(); self.decor.push_back(Prop { r: 0.0, h: -5.0, tint, ..prop(shape::BUNTING, v(d - sd * 9.0, -0.1, -s), 0.0, 1.0) }); for _ in 0..4 { let at = s + g.range(-8.0, 8.0); let dd = d - sd * g.range(6.0, 9.4); let kind = shape::FANS[[2, 2, 1, 0][g.pick(4)]]; let tint = g.f(); self.decor.push_back(Prop { r: 0.0, h: -5.0, tint, ..prop(kind, v(dd, -0.06, -at), sd * PI / 2.0 + g.side() * 0.9, 0.94 + g.f() * 0.12) }); } }
     fn put(&mut self, kind: u8, s: f64, d: f64, yaw: f64, scale: f64, r: f64) { self.decor.push_back(Prop { r, h: -5.0, ..prop(kind, v(d, -0.15, -s), yaw, scale) }); }
     fn section(&mut self) {
         let mut g = self.rng.clone(); let s0 = self.planned; let hard = (s0 / 5000.0).min(1.0); let first = self.sections == 0; self.sections += 1;
@@ -223,6 +236,7 @@ impl World {
                 self.rail(s0 + 66.0, 0.0, 34.0, Kind::Flat); self.bolts.push_back(bolt(s0 + 84.0, 0.0, 1.9)); let d = g.side() * 6.0; self.kick(s0 + 150.0, d, 3.4, 10.0, 2.0, 0.0, false); self.arc(s0 + 150.0, d, 2.0, 24.0, 0.1, 3); self.put(SNOWMAN, s0 + 130.0, -d, 0.0, 1.1, 0.75); if g.f() < 0.6 { let sd = g.side(); self.put(GROOMER, s0 + 24.0, sd * 21.0, -0.3 * sd, 1.1, 2.6); } (l, 16.0, 0.0, 0.7)
             }
         };
+        match kind { 1 => { self.crowd(s0 + 40.0, len - 60.0, 11.6, 14.0, 16); self.dress(s0 + 30.0, 10.4, 3, 12.0); } 6 => { self.crowd(s0 + 118.0, 118.0, 11.6, 14.6, 44); self.dress(s0 + 96.0, 10.4, 6, 11.0); } 5 => { self.terrace(s0 + 50.0, 25.0); self.terrace(s0 + 112.0, -25.0); self.crowd(s0 + 60.0, 110.0, 11.4, 13.2, 12); } 0 => self.crowd(s0 + len - 80.0, 26.0, w * 0.62, w * 0.78, 8), 3 => self.crowd(s0 + 40.0, len - 70.0, 13.0, 15.0, 14), _ => {} }
         self.plan.push_back((s0, w, gully, walls)); self.planned = s0 + len; self.rng = g; self.width = w;
     }
     fn lift(&mut self) { let mut g = self.rng.clone(); let n = 7 + g.pick(3); self.lifts.push_back(Lift { s0: self.next_lift, side: g.side(), tops: vec![V3::default(); n] }); self.next_lift += n as f64 * 42.0 + g.range(260.0, 620.0); self.rng = g; }

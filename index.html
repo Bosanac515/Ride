@@ -11,10 +11,10 @@
 <link rel="canonical" href="https://ride.bosatek.com/">
 <meta property="og:title" content="Take my board down the mountain"><meta property="og:image" content="https://ride.bosatek.com/share.jpg"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="game.css?v=f1db97c1">
-<link rel="preload" href="ride.wasm?v=f1db97c1" as="fetch" type="application/wasm" crossorigin>
-<link rel="modulepreload" href="gl.js?v=f1db97c1"><link rel="modulepreload" href="engine.js?v=f1db97c1"><link rel="modulepreload" href="draw.js?v=f1db97c1"><link rel="modulepreload" href="land.js?v=f1db97c1"><link rel="modulepreload" href="sound.js?v=f1db97c1"><link rel="modulepreload" href="campaign.js?v=f1db97c1"><link rel="modulepreload" href="gear.js?v=f1db97c1"><link rel="modulepreload" href="ghost.js?v=f1db97c1">
-<script type="module" src="game.js?v=f1db97c1"></script>
+<link rel="stylesheet" href="game.css?v=e8403115">
+<link rel="preload" href="ride.wasm?v=e8403115" as="fetch" type="application/wasm" crossorigin>
+<link rel="modulepreload" href="gl.js?v=e8403115"><link rel="modulepreload" href="engine.js?v=e8403115"><link rel="modulepreload" href="draw.js?v=e8403115"><link rel="modulepreload" href="land.js?v=e8403115"><link rel="modulepreload" href="sound.js?v=e8403115"><link rel="modulepreload" href="campaign.js?v=e8403115"><link rel="modulepreload" href="gear.js?v=e8403115"><link rel="modulepreload" href="ghost.js?v=e8403115">
+<script type="module" src="game.js?v=e8403115"></script>
 </head>
 <body>
 <canvas id="gl" tabindex="-1" aria-label="Snowboarding game"></canvas>
@@ -25,7 +25,7 @@
 <div id="tabs" role="tablist" aria-label="Chapters" hidden></div>
 <div id="modes" role="radiogroup" aria-label="Choose a run"></div>
 <div id="peak" hidden><b id="peakname"></b><span id="peakfacts"></span><div><button id="reroll" type="button">Another mountain</button><button id="today" type="button">Today’s mountain</button><button id="share" type="button">Copy link</button></div></div>
-<div id="weather" role="radiogroup" aria-label="Weather" hidden><span>Weather</span><button type="button" role="radio" data-sky="0">As it comes</button><button type="button" role="radio" data-sky="1">Night</button><button type="button" role="radio" data-sky="2">Storm</button></div>
+<div id="weather" role="radiogroup" aria-label="Weather" hidden><span>Weather</span><button type="button" role="radio" data-sky="0">Sunny</button><button type="button" role="radio" data-sky="3">Sunset</button><button type="button" role="radio" data-sky="1">Night</button><button type="button" role="radio" data-sky="2">Storm</button></div>
 <div id="gear" hidden><div id="benches" role="tablist" aria-label="Gear"><button type="button" role="tab" data-bench="rides">Rides</button><button type="button" role="tab" data-bench="style">Skills</button><button type="button" role="tab" data-bench="outfit">Outfit</button><button type="button" role="tab" data-bench="music">Music</button></div><p id="stars"></p><div id="racks"></div></div><input id="files" type="file" accept="audio/*" multiple hidden>
 <div id="result" hidden><p id="line"></p><ul id="did"></ul><dl id="facts"></dl></div>
 <p id="state" role="status"><noscript>The game needs JavaScript. The rest of the site works without it.</noscript></p>
