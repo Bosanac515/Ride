@@ -57,3 +57,13 @@ fn pits(p: &peak::Peak) -> Vec<(f64, f64, f64)> {
     } }
     println!("skills used: slash {} butter {} tweak {} layback {} big pop {}", said[0], said[1], said[2], said[3], said[4]); assert!(said[0] > 0 && said[1] > 0);
 }
+
+#[test] fn a_race_is_a_race() {
+    for seed in [1u32, 7, 23, 51] {
+        for (name, tuck) in [("steady", false), ("flat out", true)] {
+            let mut g = Game::new(); g.start(Mode::Run, seed); g.rivals = ride::rivals::Rivals::line_up(&g.world, 3); let mut t = 0.0;
+            while t < 300.0 && !g.over { let mut keys = bot::drive(&g.world, &g.rider); if tuck && g.rider.state == State::Ride { keys.y = 1.0; keys.grab = g.rider.flow > 0.3; } g.tick(STEP * 1.0001, keys, false); t += STEP; while g.build.work(&mut g.world, -g.rider.p.z, 400) { if g.build.waiting() { g.build.taken(); } } for f in &g.rivals.foes { assert!(f.r.p.x.is_finite() && f.r.p.y.is_finite()); } g.rider.events.clear(); }
+            let mine = g.rivals.mine; for _ in 0..(60.0 / STEP) as usize { let (rv, w, you) = (&mut g.rivals, &g.world, &mut g.rider); rv.step(w, you, STEP); } let r = &g.rivals; let _ = mine; println!("race {seed} {name}: you {:.1}s, them {:?}, place {}", r.mine, r.foes.iter().map(|f| (f.done * 10.0).round() / 10.0).collect::<Vec<_>>(), r.place(-g.rider.p.z)); assert!(r.mine > 0.0);
+        }
+    }
+}
