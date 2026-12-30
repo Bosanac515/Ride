@@ -189,9 +189,18 @@ async function load() {
   // -------------------------------------------------------------- keeping it smooth. The picture gets a little smaller when the graphics chip can't keep up, and sharp again when it can
   let W = 0, H = 0, beat = 16.7, late = 0, count = 0, fine = 0, cap = 1, tired = 0, gaps = [];
   function size() { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, 2, Math.sqrt((touch ? 1.5e6 : 2.7e6) / (w * h))); W = w; H = h; view.size(Math.round(w * d), Math.round(h * d)); } addEventListener('resize', size);
+  // the High picture. On Auto it is switched on after a few smooth seconds, and off again before anything else gives way
+  const QUALITY = ['Auto', 'High', 'Normal']; let quality = QUALITY[store.get('ride-detail')] ? store.get('ride-detail') : 0, smooth = 0, dropped = 0;
+  const detailLabel = () => { view.rich = quality === 1; smooth = dropped = 0; $('#detail').textContent = `Detail: ${QUALITY[quality]}`; }; $('#detail').hidden = touch; detailLabel();
+  $('#detail').addEventListener('click', () => { quality = (quality + 1) % 3; store.set('ride-detail', quality); detailLabel(); canvas.focus(); });
+  function richer(load) {
+    if (quality || touch) return false;
+    if (view.rich) { if (load <= .88 && !view.lite) return false; view.rich = false; dropped++; smooth = 0; return true; }
+    smooth = load <= .55 && view.scale >= .999 && !view.lite && dropped < 2 ? smooth + 1 : 0; if (smooth < 6) return false; view.rich = true; smooth = 0; return true;
+  }
   function pace(gap) {
     if (gap > 180) return; gaps.push(gap); if (gaps.length > 90) gaps.shift(); if (++count < 30) return; count = 0; const s = [...gaps].sort((a, b) => a - b); beat = clamp(s[s.length >> 2], 6, 34); late = s.filter(g => g > beat * 1.6).length / s.length; const load = view.timer && view.spent ? view.spent / beat : late > .12 ? 1 : late < .02 ? .55 : .8;
-    const least = beat < 10 ? .75 : .55; if (load > .88) { if (view.scale > least) { const to = Math.max(least, view.scale * clamp(Math.sqrt(.72 / load), .8, .97)); if (fine < 0) cap = Math.max(.6, view.scale * .97); view.scale = to; fine = 0; } else if (!view.lite && ++tired > 2) view.simpler(); } else { tired = 0; if (load < .62 && view.scale < cap) { if (++fine >= 3) { view.scale = Math.min(cap, view.scale * 1.05); fine = -4; } } else if (fine < 0) fine++; }
+    const least = beat < 10 ? .75 : .55; if (richer(load)) return; if (load > .88) { if (view.scale > least) { const to = Math.max(least, view.scale * clamp(Math.sqrt(.72 / load), .8, .97)); if (fine < 0) cap = Math.max(.6, view.scale * .97); view.scale = to; fine = 0; } else if (!view.lite && ++tired > 2) view.simpler(); } else { tired = 0; if (load < .62 && view.scale < cap) { if (++fine >= 3) { view.scale = Math.min(cap, view.scale * 1.05); fine = -4; } } else if (fine < 0) fine++; }
   }
 
   const HANDS = { x: 0, y: 0, jump: 0, grab: 0, skill: 0 };
@@ -199,7 +208,7 @@ async function load() {
   function frame(now) {
     requestAnimationFrame(frame); const gap = now - prev; if (gap <= 0) return; prev = now; if (ui === 'paused') return; pace(gap); const dt = Math.min(gap / 1000, .05); clock += dt; if (innerWidth !== W || innerHeight !== H) size(); const still = ui === 'photo', gear = ui === 'menu' && page === 'gear'; if (gear && orbit.id === null && !calm) orbit.turn += dt * .12; if (still || gear) engine.photo(orbit.turn, orbit.tilt, orbit.far, gear ? .42 : 0);
     if (work === 1) { if (view.upload()) { engine.taken(); work = 0; } } else { work = engine.work(Math.round(clamp(dt * 60, .5, 3) * (mode === PEAK ? 40 : 26))); if (work !== 1) view.rails(); }                                                          // the mountain ahead, a little at a time
-    const k = keys(); engine.look_back(ui === 'playing' && k.back ? 1 : 0); if (still) { orbit.turn += k.x * dt * 1.6; orbit.tilt = clamp(orbit.tilt + k.y * dt, -.1, 1.4); } out = engine.frame(still ? 0 : dt, ui === 'playing' ? k : HANDS, W / H, still || gear ? 4 : UI[ui], calm, touch ? .75 : 1); news(); if (ui === 'playing') ghost.note(out); picture(dt);
+    const k = keys(); engine.look_back(ui === 'playing' && k.back ? 1 : 0); if (still) { orbit.turn += k.x * dt * 1.6; orbit.tilt = clamp(orbit.tilt + k.y * dt, -.1, 1.4); } out = engine.frame(still ? 0 : dt, ui === 'playing' ? k : HANDS, W / H, still || gear ? 4 : UI[ui], calm, view.detail); news(); if (ui === 'playing') ghost.note(out); picture(dt);
     if (ui === 'playing') { ears.ride({ speed: out[O.speed], slide: out[O.slide], ground: out[O.state] === 0, rail: out[O.state] === 1, near: out[O.near], soft: mode === PEAK ? Math.min(1, out[O.sink] * 3) : 0, blades: mode === PEAK ? Math.max(out[O.state] === 5 ? 1 : 0, 1 - out[O.time] / 9, 1 - out[O.away] / 260) : 0 }); if ((hud += dt) > .08) { hud = 0; board(); } if (over && clock > over) { over = 0; finish(); } } else if (ui === 'menu' && !gear && out[O.state] === 4 && clock > again) { again = clock + 2; cut(fresh); }
     if (popup && clock > popup) { $('#trick').classList.remove('on'); popup = 0; }
   }

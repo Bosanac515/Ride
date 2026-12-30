@@ -4,17 +4,17 @@ use crate::math::*;
 use crate::peak::*;
 use std::collections::HashMap;
 
-pub const Q: usize = 32; pub const V: usize = Q + 1; pub const LEVELS: usize = 6; pub const SMALL: f64 = 32.0; pub const SLOTS: usize = 420; pub const REACH: f64 = 4.7;
+pub const Q: usize = 32; pub const V: usize = Q + 1; pub const LEVELS: usize = 6; pub const SMALL: f64 = 32.0; pub const SLOTS: usize = 700; pub const REACH: f64 = 4.7;
 pub fn size(l: u8) -> f64 { SMALL * (1u32 << l) as f64 }
 type Key = (u8, i32, i32);
 #[derive(Clone, Copy, Default)]
 pub struct Tile { pub key: Key, pub low: f64, pub high: f64, pub y: f64, pub used: u32, pub ready: bool }
-pub struct Tiles { pub tiles: Vec<Tile>, map: HashMap<Key, usize>, free: Vec<usize>, pub draw: Vec<usize>, wish: Vec<(f64, Key)>, now: u32, job: Option<(Key, usize)>, h: Vec<f64>, sun: Vec<f64>, pub verts: Vec<f32>, pub done: Option<usize>, pub missing: usize }
+pub struct Tiles { pub reach: f64, pub tiles: Vec<Tile>, map: HashMap<Key, usize>, free: Vec<usize>, pub draw: Vec<usize>, wish: Vec<(f64, Key)>, now: u32, job: Option<(Key, usize)>, h: Vec<f64>, sun: Vec<f64>, pub verts: Vec<f32>, pub done: Option<usize>, pub missing: usize }
 pub struct Eye<'a> { pub p: V3, pub see: &'a dyn Fn(V3, V3) -> bool, pub hid: &'a dyn Fn(V3, V3) -> bool }
 const W: usize = V + 4;                                          // two extra rows all round, for the slopes at the edges
 
 impl Tiles {
-    pub fn new() -> Tiles { Tiles { tiles: vec![Tile::default(); SLOTS], map: HashMap::new(), free: (0..SLOTS).rev().collect(), draw: vec![], wish: vec![], now: 0, job: None, h: vec![0.0; W * W], sun: vec![0.0; 81], verts: vec![0.0; V * V * 4], done: None, missing: 0 } }
+    pub fn new() -> Tiles { Tiles { reach: REACH, tiles: vec![Tile::default(); SLOTS], map: HashMap::new(), free: (0..SLOTS).rev().collect(), draw: vec![], wish: vec![], now: 0, job: None, h: vec![0.0; W * W], sun: vec![0.0; 81], verts: vec![0.0; V * V * 4], done: None, missing: 0 } }
     pub fn reset(&mut self) { self.map.clear(); self.free = (0..SLOTS).rev().collect(); self.draw.clear(); self.wish.clear(); self.job = None; self.done = None; self.tiles.iter_mut().for_each(|t| *t = Tile::default()); }
     fn box_of(&self, k: Key, pk: &Peak) -> (V3, V3) { let s = size(k.0); let (x, z) = (k.1 as f64 * s, k.2 as f64 * s); let (lo, hi) = match self.map.get(&k) { Some(&i) if self.tiles[i].ready => (self.tiles[i].low, self.tiles[i].high), _ => { let y = pk.rough(x + s / 2.0, z + s / 2.0); (y - s * 0.7 - 20.0, y + s * 0.7 + 20.0) } }; (v(x, lo, z), v(x + s, hi, z + s)) }
     /// Decide what to draw and what to make next
@@ -27,7 +27,7 @@ impl Tiles {
         let (lo, hi) = self.box_of(k, pk); let near = v((lo.x - e.p.x).max(0.0).max(e.p.x - hi.x), (lo.y - e.p.y).max(0.0).max(e.p.y - hi.y), (lo.z - e.p.z).max(0.0).max(e.p.z - hi.z)); let d = near.len(); if d > 5200.0 { return; }
         let seen = (e.see)(lo, hi); let hid = seen && k.0 < LEVELS as u8 - 1 && (e.hid)(lo, hi); let rank = d / size(k.0) + if !seen { 60.0 } else if hid { 30.0 } else { 0.0 };                                                  // in view first; behind a ridge or behind us, later
         if let Some(&i) = self.map.get(&k) { self.tiles[i].used = self.now; } if !self.ready(k) { if d < 700.0 || seen { self.wish.push((rank - 40.0 * (k.0 == LEVELS as u8 - 1) as u8 as f64, k)); } if seen { self.missing += 1; } if k.0 == LEVELS as u8 - 1 { return; } }
-        if k.0 > 0 && d < REACH * size(k.0 - 1) && (seen || d < 200.0) && !hid {
+        if k.0 > 0 && d < self.reach * size(k.0 - 1) && (seen || d < 200.0) && !hid {
             let kids = [(k.0 - 1, k.1 * 2, k.2 * 2), (k.0 - 1, k.1 * 2 + 1, k.2 * 2), (k.0 - 1, k.1 * 2, k.2 * 2 + 1), (k.0 - 1, k.1 * 2 + 1, k.2 * 2 + 1)]; let mut all = true;
             for c in kids { if let Some(&i) = self.map.get(&c) { self.tiles[i].used = self.now; } if !self.ready(c) { let (l, h) = self.box_of(c, pk); if (e.see)(l, h) { all = false; let q = v((l.x - e.p.x).max(0.0).max(e.p.x - h.x), 0.0, (l.z - e.p.z).max(0.0).max(e.p.z - h.z)).len(); self.wish.push((q / size(c.0), c)); } } }
             if all { for c in kids { self.visit(c, pk, e); } return; }                      // the corner you can't see never holds up the ones you can
