@@ -48,8 +48,8 @@ impl Rig {
         let dt = l.dt; let sp = s.s.v.len(); let flat = s.s.v.flat(); let side = flat.len(); let air = s.air; let h = flat * (1.0 / side.max(1e-6)); let p = s.s.p;
         if side > 2.0 { let to = s.s.v.x.atan2(-s.s.v.z); let at = self.yaw.at; self.yaw.to(at + wrap(to - at), mix(0.34, 0.6, air), dt); }
         let (a, b) = (p + h * 16.0, p - h * 7.0); let slope = (w.height(a.x, a.z) - w.height(b.x, b.z)).atan2(23.0);                                              // the lie of the land, not every bump
-        let open = w.mode == Mode::Peak; self.tilt.to(slope.clamp(if open { -0.80 } else { -0.62 }, 0.1), if open { 0.5 } else { 0.7 }, dt); let y = self.y.get_or_insert(Glide::new(p.y)); y.to(p.y, mix(0.10, 0.16, air), dt); if (y.at - p.y).abs() > 4.0 { y.at = p.y + sign(y.at - p.y) * 4.0; } let y = y.at;
-        self.back.to(if open { 0.9 } else { 0.0 } + if tall { 6.4 } else { 4.6 } + air * 1.0 + sp * 0.016 + if r.boost > 0.0 { 0.7 } else { 0.0 }, 0.55, dt); self.up.to(1.75 + air * 0.6 + if open { 0.45 } else { 0.0 }, 0.6, dt); self.fov.to(if tall { 70.0 } else { 60.0 } + if l.calm { 0.0 } else { (sp - 8.0).clamp(0.0, 34.0) * 0.36 + if r.boost > 0.0 { 7.0 } else { 0.0 } }, 0.45, dt); self.roll.to(if l.calm { 0.0 } else { -s.s.edge * 0.085 }, 0.26, dt); self.side.to(s.s.edge * (sp / 24.0).min(1.0) * 0.85, 0.5, dt); self.shake *= (-dt * 5.0).exp();
+        let open = w.mode == Mode::Peak; let slope = if r.wing { (s.s.v.y.atan2(side.max(1.0)) * 0.85).clamp(-0.8, 0.1) } else { slope }; self.tilt.to(slope.clamp(if open || r.wing { -0.80 } else { -0.62 }, 0.1), if open || r.wing { 0.5 } else { 0.7 }, dt); let y = self.y.get_or_insert(Glide::new(p.y)); y.to(p.y, mix(0.10, 0.16, air), dt); if (y.at - p.y).abs() > 4.0 { y.at = p.y + sign(y.at - p.y) * 4.0; } let y = y.at;
+        self.back.to(if open { 0.9 } else { 0.0 } + if tall { 6.4 } else { 4.6 } + air * 1.0 + sp * 0.016 + if r.boost > 0.0 { 0.7 } else { 0.0 }, 0.55, dt); self.up.to(1.75 + air * 0.6 + if open { 0.45 } else { 0.0 } + if r.wing { 0.5 } else { 0.0 }, 0.6, dt); self.fov.to(if tall { 70.0 } else { 60.0 } + if l.calm { 0.0 } else { (sp - 8.0).clamp(0.0, 34.0) * 0.36 + if r.boost > 0.0 { 7.0 } else { 0.0 } }, 0.45, dt); self.roll.to(if l.calm { 0.0 } else { -s.s.edge * 0.085 }, 0.26, dt); self.side.to(s.s.edge * (sp / 24.0).min(1.0) * 0.85, 0.5, dt); self.shake *= (-dt * 5.0).exp();
         let (sy, cy) = self.yaw.at.sin_cos(); let (st, ct) = self.tilt.at.sin_cos(); let f = v(sy * ct, st, -cy * ct); let right = v(cy, 0.0, sy); let base = v(p.x, y + 0.1, p.z); let mut eye = base - f * self.back.at + UP * self.up.at - right * (self.side.at * 0.35);
         let floor = w.height(eye.x, eye.z); self.lift.to((floor + 1.1 - eye.y).max(0.0), 0.22, dt); eye.y = (eye.y + self.lift.at).max(floor + 0.45); (eye, base + UP * 1.62 + f * 3.0 + right * self.side.at)
     }
@@ -69,8 +69,8 @@ impl Rig {
         // through the rider's eyes: from where the head really is, looking where the ride is going. In the air it stays level and steady, so flips don't turn your stomach
         let want = if l.first && play && !matches!(r.state, State::Down | State::Perch | State::Done) && self.rear == 0.0 { 1.0 } else { 0.0 }; self.pov += (want - self.pov).clamp(-l.dt * 2.6, l.dt * 3.0); let pv = ease(0.0, 1.0, self.pov);
         if pv > 0.0 {
-            let (sy, cy) = self.yaw.at.sin_cos(); let (st, ct) = (self.tilt.at - 0.31 - 0.06 * s.air).clamp(-1.15, 0.2).sin_cos(); let f = v(sy * ct, st, -cy * ct);
-            let pe = clear(p + self.head.lerp(v(0.0, 1.55, 0.0), s.air) + v(sy, 0.0, -cy) * 0.11 + UP * 0.05, 0.45); let speed = if l.calm { 0.0 } else { (s.s.v.len() - 8.0).clamp(0.0, 34.0) * 0.30 + if r.boost > 0.0 { 6.0 } else { 0.0 } };
+            let (sy, cy) = self.yaw.at.sin_cos(); let (st, ct) = (self.tilt.at - if r.wing { 0.08 } else { 0.31 + 0.06 * s.air }).clamp(-1.15, 0.2).sin_cos(); let f = v(sy * ct, st, -cy * ct);
+            let pe = clear(p + self.head.lerp(v(0.0, 1.55, 0.0), if r.wing { 0.0 } else { s.air }) + v(sy, 0.0, -cy) * 0.11 + UP * 0.05, 0.45); let speed = if l.calm { 0.0 } else { (s.s.v.len() - 8.0).clamp(0.0, 34.0) * 0.30 + if r.boost > 0.0 { 6.0 } else { 0.0 } };
             e = e.lerp(pe + jit * 0.5, pv); a = a.lerp(pe + f * 6.0 + jit * 0.3, pv); fov = mix(fov, if tall { 86.0 } else { 72.0 } + speed, pv);
         }
         if let Shot::Back(be, ba, t) = l.shot { if t > 0.0 { let q = (e - a).unit(); let _ = q; e = clear(e.lerp(be, t), 2.0); a = a.lerp(ba, ease(0.0, 0.7, t)); fov = mix(fov, if tall { 64.0 } else { 46.0 }, t); } }
@@ -93,9 +93,12 @@ fn clear(p: V3, a: V3, b: V3, r: f64, fallback: V3) -> V3 {
 pub const BONES: usize = 15;
 /// How the body is standing: on what, in which style, and what it is playing at
 #[derive(Clone, Copy, Default)]
-pub struct Way { pub family: u8, pub style: u8, pub layback: f64, pub tweak: f64, pub pedal: f64 }
+pub struct Way { pub family: u8, pub style: u8, pub layback: f64, pub tweak: f64, pub pedal: f64, pub wing: bool }
+/// Not something you ride: how you hold yourself in a wingsuit
+const WING: u8 = 8;
 fn set(out: &mut [f32], i: usize, q: Q, from: V3, to: V3) { let o = to - q.rot(from); for (k, x) in [q.v.x, q.v.y, q.v.z, q.w, o.x, o.y, o.z, 0.0].iter().enumerate() { out[i * 8 + k] = *x as f32; } }
 pub fn pose(s: &Seen, t: f64, way: Way, out: &mut [f32]) {
+    if way.wing { facing(s, t, Way { family: WING, ..way }, out); return; }
     if way.family == family::BOARD { sideways(s, t, way, out); set(out, 13, Q::default(), V3::default(), v(0.0, 0.0, -900.0)); set(out, 14, Q::default(), V3::default(), v(0.0, 0.0, -900.0)); } else { facing(s, t, way, out); }
 }
 /// Everything that rides facing down the hill: skis, a monoski, a skwal, a scoot, a bike, a sit-ski, lying on an airboard
@@ -112,6 +115,7 @@ fn facing(s: &Seen, t: f64, way: Way, out: &mut [f32]) {
             feet = if fam == SKWAL { [v(17.0, 1.0, 13.0), v(-27.0, -1.0, 13.0)] } else { [v(-3.5, fy, 13.0), v(-3.5, -fy, 13.0)] };
             hands = [v(20.0 - c * 4.0, 37.0, 96.0 - c * 24.0), v(20.0 - c * 4.0, -37.0, 96.0 - c * 24.0)]; head_up = -0.05 - c * 0.25;
         }
+        WING => { pel = v(-4.0, 0.0, 87.0); lean = 0.06; feet = [v(-4.0, 26.0, 13.0), v(-4.0, -26.0, 13.0)]; hands = [v(-10.0, 72.0, 126.0), v(-10.0, -72.0, 126.0)]; knee_out = 0.1; head_up = -1.05; }
         SCOOT => { pel = v(-17.0 - c * 6.0, 0.0, 87.0 - c * 17.0 + s.legs * 70.0); lean = 0.34 + c * 0.35; feet = [v(-9.0, 9.0, 21.0), v(-27.0, -9.0, 21.0)]; hands = [v(21.0, 24.0, 101.0), v(21.0, -24.0, 101.0)]; knee_out = 0.25; head_up = -0.2; }
         BIKE => { pel = v(-15.0, 0.0, 60.0 - c * 6.0 + s.legs * 35.0); lean = 0.26 + c * 0.50; feet = [v(25.0, 20.0, 16.0), v(25.0, -20.0, 16.0)]; hands = [v(22.0, 23.0, 92.0), v(22.0, -23.0, 92.0)]; knee_out = 0.30; head_up = -0.25; }
         SIT => { pel = v(-7.0, 0.0, 41.0 + s.legs * 30.0); lean = 0.16 + c * 0.45; feet = [v(42.0, 8.0, 25.0), v(42.0, -8.0, 25.0)]; hands = [v(8.0, 46.0, 52.0 - c * 8.0), v(8.0, -46.0, 52.0 - c * 8.0)]; knee_out = 0.05; head_up = -0.1; }
@@ -179,4 +183,18 @@ fn sideways(s: &Seen, t: f64, way: Way, out: &mut [f32]) {                // air
         let pole = v(-0.55, sd * 0.65, -0.35); let (elbow, _) = bend(shoulder, hand, ua, fa, rc.rot(pole)); let elbow = clear(elbow, chest.0, chest.1, 19.5, out_); let elbow = shoulder + (elbow - shoulder).unit() * ua; let end = elbow + (hand - elbow).unit() * fa;
         set(if left { 3 } else { 5 }, Q::swing(j(EL) - j(SH), elbow - shoulder), j(SH), shoulder); set(if left { 4 } else { 6 }, Q::swing(j(HA) - j(EL), end - elbow), j(EL), elbow);
     }
+}
+
+/// The wingsuit's cloth, as triangles: under each arm, and between the legs. Points in the rider's own centimetres
+pub fn wings(bones: &[f32]) -> [V3; 18] {
+    let at = |b: usize, p: V3| { let o = &bones[b * 8..b * 8 + 7]; Q { v: v(o[0] as f64, o[1] as f64, o[2] as f64), w: o[3] as f64 }.rot(p) + v(o[4] as f64, o[5] as f64, o[6] as f64) };
+    let mut out = [V3::default(); 18]; let mut n = 0; let mut tri = |a: V3, b: V3, c: V3| { out[n] = a; out[n + 1] = b; out[n + 2] = c; n += 3; };
+    let mut ankles = [V3::default(); 2]; let mut hips = [V3::default(); 2];
+    for (k, sd) in [1.0, -1.0].into_iter().enumerate() {
+        let j = |q: V3| side(q, sd); let (arm, leg) = if k == 0 { (3, 7) } else { (5, 9) };
+        let (shoulder, hand, hip, knee, ankle) = (at(arm, j(SH)), at(arm + 1, j(HA)), at(leg, j(HP)), at(leg, j(KN)), at(leg + 1, j(AN)));
+        tri(shoulder, hand, hip); tri(hip, hand, knee); hips[k] = hip; ankles[k] = ankle;
+    }
+    tri(hips[0], ankles[0], ankles[1]); tri(hips[0], ankles[1], hips[1]);
+    out
 }

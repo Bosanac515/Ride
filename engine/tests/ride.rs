@@ -67,3 +67,22 @@ fn pits(p: &peak::Peak) -> Vec<(f64, f64, f64)> {
         }
     }
 }
+/// Open the wingsuit high over the mountain: it should carry a long way and put you down on your feet
+#[test] fn the_wingsuit_glides_and_lands() {
+    for (seed, fold) in [(3u32, 6.0), (11, 12.0), (29, 99.0), (41, 99.0)] {
+        let mut g = Game::new(); g.start(Mode::Peak, seed); g.place(250.0); g.rider.skills = 1 << skill::WING;
+        let r = &mut g.rider; r.state = State::Air; r.p.y += 45.0; r.v = math::v(0.0, 0.0, -18.0); r.air = 0.5; r.first = false;
+        let from = r.p; let mut t = 0.0; let mut opened = false; let mut shut_at = None; let mut falls = 0; let mut top: f64 = 0.0;
+        while t < 90.0 {
+            let keys = Keys { jump: t < 0.05 || (t > fold && t < fold + 0.05), ..Default::default() };
+            g.tick(STEP * 1.0001, keys, false); t += STEP; while g.build.work(&mut g.world, -g.rider.p.z, 400) { if g.build.waiting() { g.build.taken(); } }
+            let r = &mut g.rider; assert!(r.p.x.is_finite() && r.p.y.is_finite() && r.q.w.is_finite());
+            if r.wing { opened = true; top = top.max(r.v.len()); } else if opened && shut_at.is_none() { shut_at = Some((t, (r.p - from).flat().len())); }
+            for e in r.events.drain(..) { if e.kind == ev::CRASH { falls += 1; } }
+            if let Some((at, _)) = shut_at { if t > at + 3.0 { break; } }
+        }
+        let (at, far) = shut_at.expect("never opened or never came down");
+        println!("wingsuit {seed}: glided {far:.0} m in {at:.1} s, up to {:.0} m/s, {falls} falls, now {:?}", top, g.rider.state);
+        assert!(opened && far > 80.0 && falls == 0);
+    }
+}

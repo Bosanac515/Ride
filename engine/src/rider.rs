@@ -19,7 +19,7 @@ pub struct Stats { pub speed: f64, pub grip: f64, pub float: f64, pub pop: f64, 
 impl Default for Stats { fn default() -> Stats { Stats { speed: 1.0, grip: 1.0, float: 1.0, pop: 1.0, spin: 1.0 } } }
 pub mod ev { pub const CARVE: u8 = 21; pub const TRICK: u8 = 1; pub const LAND: u8 = 2; pub const CRASH: u8 = 3; pub const AIR: u8 = 4; pub const RAIL: u8 = 5; pub const BOLT: u8 = 6; pub const STICKER: u8 = 7; pub const PAD: u8 = 8; pub const CLOSE: u8 = 9; pub const SNOWMAN: u8 = 10; pub const DONE: u8 = 11; pub const CAUGHT: u8 = 12; pub const TIME: u8 = 13; pub const POP: u8 = 14; pub const DROP: u8 = 15; pub const CRACK: u8 = 16; pub const SAFE: u8 = 17; pub const AIRBAG: u8 = 18; pub const JUMP: u8 = 19; pub const LOST: u8 = 20; pub const SKILL: u8 = 22; }
 /// What you have learned. Each is a bit in `Rider::skills`; the page says which are unlocked
-pub mod skill { pub const SLASH: u32 = 0; pub const BUTTER: u32 = 1; pub const TWEAK: u32 = 2; pub const LAYBACK: u32 = 3; pub const BIGPOP: u32 = 4; }
+pub mod skill { pub const SLASH: u32 = 0; pub const BUTTER: u32 = 1; pub const TWEAK: u32 = 2; pub const LAYBACK: u32 = 3; pub const BIGPOP: u32 = 4; pub const WING: u32 = 5; }
 /// What you are riding, which decides how you stand on it: a snowboard, two skis, a monoski, a skwal, a snowscoot, something with a seat, a sit-ski, an airboard
 pub mod family { pub const BOARD: u8 = 0; pub const SKIS: u8 = 1; pub const MONO: u8 = 2; pub const SKWAL: u8 = 3; pub const SCOOT: u8 = 4; pub const BIKE: u8 = 5; pub const SIT: u8 = 6; pub const AIRBOARD: u8 = 7; }
 
@@ -34,7 +34,7 @@ pub struct Rider {
     pub flow: f64, pub burning: bool, pub score: f64, pub combo: u32, pub chain: f64, last: Trick, pub best: f64, pub best_trick: f64, pub time: f64, pub got: [bool; 8], pub events: Vec<Event>, pub tricks: u32, pub falls: u32, pub top: f64, pub big_air: f64,
     pub sink: f64, pub packed: f64, pub steep: f64, from_y: f64, pub big_drop: f64, pub fresh: f64, pub fell_y: f64, pub first: bool, pub longest_grind: f64, pub clean: u32, pub grabs: u8, pub flee: bool,
     pub kit: Stats, pub trench: f64, pub groom: f64, hold: f64, pub carving: f64,
-    pub family: u8, pub style: u8, pub skills: u32, pub butter: f64, buttering: bool, pub slash: f64, slash_way: f64, cool: f64, pub layback: f64, laid: f64, pub tweak: f64, tweaked: f64, skill_was: bool,
+    pub family: u8, pub style: u8, pub skills: u32, pub butter: f64, buttering: bool, pub slash: f64, slash_way: f64, cool: f64, pub layback: f64, laid: f64, pub tweak: f64, tweaked: f64, skill_was: bool, pub wing: bool, jump_was: bool, soared: f64,
 }
 pub fn heading(h: f64) -> V3 { v(h.sin(), 0.0, -h.cos()) }                      // 0 is straight downhill
 fn near(a: V3, b: V3, t: V3, r: f64) -> bool { if (b.z - t.z).abs() > r + 1.0 { return false; } let _ = a; (b + UP * 0.9 - t).len() < r }
@@ -42,10 +42,10 @@ fn near(a: V3, b: V3, t: V3, r: f64) -> bool { if (b.z - t.z).abs() > r + 1.0 { 
 impl Rider {
     pub fn new(w: &World) -> Rider {
         let y = w.height(0.0, -2.0); let n = w.normal(0.0, -2.0); let f = (v(0.0, 0.0, -1.0) - n * -n.z).unit();
-        Rider { p: v(0.0, y, -2.0), v: f * 9.0, h: 0.0, sw: 1.0, state: State::Ride, q: Q::basis(f.cross(n), f, n), n, edge: 0.0, lean: 0.0, crouch: 0.25, charge: 0.0, slide: 0.0, w: [0.0; 2], spin: 0.0, flip: 0.0, air: 0.0, grab: 0.0, grab_name: 0, grab_time: 0.0, down: 0.0, ghost: 0.0, boost: 0.0, rail: None, last_rail: 0, u: 0.0, off: V3::default(), turn: 0.0, grind: 0.0, across: 0.0, press: 0.0, grind_name: 0, from: 1.0, held: None, tip: V3::default(), finish: false, flow: 0.35, burning: false, score: 0.0, combo: 0, chain: 0.0, last: Trick::default(), best: 0.0, best_trick: 0.0, time: 0.0, got: [false; 8], events: vec![], tricks: 0, falls: 0, top: 0.0, big_air: 0.0, sink: 0.0, packed: 0.0, steep: 0.0, from_y: 0.0, big_drop: 0.0, fresh: 0.0, fell_y: 0.0, first: true, longest_grind: 0.0, clean: 0, grabs: 0, flee: false, kit: Stats::default(), trench: 0.0, groom: 0.0, hold: 0.0, carving: 0.0, family: 0, style: 0, skills: 0, butter: 0.0, buttering: false, slash: 0.0, slash_way: 1.0, cool: 0.0, layback: 0.0, laid: 0.0, tweak: 0.0, tweaked: 0.0, skill_was: false }
+        Rider { p: v(0.0, y, -2.0), v: f * 9.0, h: 0.0, sw: 1.0, state: State::Ride, q: Q::basis(f.cross(n), f, n), n, edge: 0.0, lean: 0.0, crouch: 0.25, charge: 0.0, slide: 0.0, w: [0.0; 2], spin: 0.0, flip: 0.0, air: 0.0, grab: 0.0, grab_name: 0, grab_time: 0.0, down: 0.0, ghost: 0.0, boost: 0.0, rail: None, last_rail: 0, u: 0.0, off: V3::default(), turn: 0.0, grind: 0.0, across: 0.0, press: 0.0, grind_name: 0, from: 1.0, held: None, tip: V3::default(), finish: false, flow: 0.35, burning: false, score: 0.0, combo: 0, chain: 0.0, last: Trick::default(), best: 0.0, best_trick: 0.0, time: 0.0, got: [false; 8], events: vec![], tricks: 0, falls: 0, top: 0.0, big_air: 0.0, sink: 0.0, packed: 0.0, steep: 0.0, from_y: 0.0, big_drop: 0.0, fresh: 0.0, fell_y: 0.0, first: true, longest_grind: 0.0, clean: 0, grabs: 0, flee: false, kit: Stats::default(), trench: 0.0, groom: 0.0, hold: 0.0, carving: 0.0, family: 0, style: 0, skills: 0, butter: 0.0, buttering: false, slash: 0.0, slash_way: 1.0, cool: 0.0, layback: 0.0, laid: 0.0, tweak: 0.0, tweaked: 0.0, skill_was: false, wing: false, jump_was: false, soared: 0.0 }
     }
     fn say(&mut self, kind: u8, a: f64, b: f64, c: f64) { let p = self.p; self.events.push(Event { kind, a, b, c, p }); }
-    pub fn lift_off(&mut self) { self.from_y = self.p.y; self.state = State::Air; self.charge = 0.0; self.spin = 0.0; self.flip = 0.0; self.air = 0.0; self.w = [0.0; 2]; self.grab = 0.0; self.grab_name = 0; self.grab_time = 0.0; self.from = self.sw; self.burning = false; self.drop_skills(); }
+    pub fn lift_off(&mut self) { self.from_y = self.p.y; self.state = State::Air; self.charge = 0.0; self.spin = 0.0; self.flip = 0.0; self.air = 0.0; self.w = [0.0; 2]; self.grab = 0.0; self.grab_name = 0; self.grab_time = 0.0; self.from = self.sw; self.burning = false; self.wing = false; self.drop_skills(); }
     fn drop_skills(&mut self) { if self.buttering { self.butter = wrap(self.butter); } self.buttering = false; self.slash = 0.0; self.layback = 0.0; self.laid = 0.0; self.tweak = 0.0; self.tweaked = 0.0; }
     pub fn can(&self, k: u32) -> bool { self.skills >> k & 1 == 1 }
     fn seated(&self) -> bool { self.family >= family::SCOOT }
@@ -79,7 +79,7 @@ impl Rider {
         if matches!(self.state, State::Ride | State::Air) { self.catch_rail(w); }
         for i in 0..w.bolts.len() { let b = w.bolts[i]; if !b.got && near(was, self.p, b.p, 2.6) { w.bolts[i].got = true; self.boost = self.boost.max(1.0); self.flow = (self.flow + 0.10).min(1.0); self.score += 50.0; self.events.push(Event { kind: ev::BOLT, a: 0.0, b: 0.0, c: 0.0, p: b.p }); } }
         for i in 0..w.stickers.len() { let t = w.stickers[i].1; if !self.got[i] && near(was, self.p, t, 4.0) { self.got[i] = true; self.score += 500.0; self.flow = 1.0; let n = self.got.iter().filter(|g| **g).count() as f64; self.events.push(Event { kind: ev::STICKER, a: i as f64, b: n, c: 0.0, p: t }); } }
-        if matches!(self.state, State::Ride | State::Air) { self.bump(w); } self.skill_was = keys.skill;
+        if matches!(self.state, State::Ride | State::Air) { self.bump(w); } self.skill_was = keys.skill; self.jump_was = keys.jump;
     }
 
     /// Hold a turn at speed and the board goes further over, until only the edge is left in the snow
@@ -141,7 +141,28 @@ impl Rider {
         if self.u >= 1.0 || pop { self.grind_name = if self.across > self.grind * 0.4 { 2 } else if self.press.abs() > 0.1 { if self.press > 0.0 { 3 } else { 4 } } else { 1 }; let c = self.charge; self.lift_off(); self.v.y += if pop { (3.4 + 2.0 * c) * self.kit.pop } else { 1.2 }; self.last_rail = rail.id; self.rail = None; if pop { self.say(ev::POP, c, 0.0, 0.0); } }
     }
 
+    /// The wingsuit: a long fast glide. Steer with left and right, push forward to dive for speed, pull back to float
+    fn soar(&mut self, w: &World, keys: Keys, dt: f64) {
+        self.air += dt; let h = self.v.x.atan2(-self.v.z) + keys.x * 1.15 * dt;
+        let (fast, sink) = if keys.y > 0.2 { (45.0, 25.0) } else if keys.y < -0.2 { (22.0, 6.0) } else { (32.0, 12.5) };
+        // left alone, the suit settles towards the mountain: skim it, or pull back to stay high
+        let over = self.p.y - w.height(self.p.x, self.p.z); let sink = sink + if keys.y < -0.2 { 0.0 } else { ((over - 22.0) * 0.16).clamp(0.0, 9.0) };
+        let sp = self.v.flat().len(); let sp = sp + (fast - sp) * k(0.9, dt); let vy = self.v.y + (-sink - self.v.y) * k(2.0, dt);
+        let f = heading(h); self.v = f * sp + v(0.0, vy, 0.0); self.p = self.p + self.v * dt; self.h = h;
+        let y = w.height(self.p.x, self.p.z); if self.p.y < y { self.p.y = y; } let gap = self.p.y - y;
+        self.edge = toward(self.edge, keys.x * 0.75, 4.0, dt); let right = v(-f.z, 0.0, f.x); let tip = 1.22 + keys.y * 0.16;                  // lying forward into the wind, banked into turns
+        let to = qa(f, self.edge * 0.6) * qa(right, -tip) * Q::basis(f.cross(UP), f, UP); self.q = self.q.toward(to, k(6.0, dt));
+        self.w = [0.0; 2]; self.grab = 0.0; self.tweak = 0.0; self.lean = 0.0; self.slide = 0.0; self.n = UP; self.crouch = toward(self.crouch, 0.1, 6.0, dt); self.soared += sp * dt;
+        if gap < 12.0 { self.score += sp * dt * 1.2; self.flow = (self.flow + dt * 0.10).min(1.0); }                                             // skimming the mountain pays
+        if gap < 3.2 || keys.jump && !self.jump_was && self.air > 0.6 {                                                                           // fold it away, and come down on your feet
+            self.wing = false; self.v.y = self.v.y.max(-5.0); self.first = true; self.air = 0.0;
+            if self.soared > 20.0 { let far = self.soared; self.won(skill::WING, far * 1.5, far); }
+        }
+    }
+
     fn fly(&mut self, w: &World, keys: Keys, dt: f64) -> bool {
+        if !self.wing && keys.jump && !self.jump_was && self.air > 0.25 && self.can(skill::WING) && !self.seated() && self.p.y - w.height(self.p.x, self.p.z) > 3.5 { self.wing = true; self.soared = 0.0; self.from_y = self.p.y; self.say(ev::JUMP, 0.0, 0.0, 0.0); }
+        if self.wing { self.soar(w, keys, dt); return false; }
         self.air += dt; let live = ease(0.10, 0.30, self.air); let (kx, ky) = (keys.x * live, keys.y * live); self.v.y -= AIR * dt;
         if w.mode != Mode::Peak { let s = -self.p.z; let a = 34.0; let d = self.p.x - w.course(s); let go = (w.course(s + a) + d.clamp(-9.0, 9.0) - self.p.x).atan2(a); let now = self.v.x.atan2(-self.v.z); let (q, c) = wrap(go - now).clamp(-0.4 * dt, 0.4 * dt).sin_cos(); self.v = v(self.v.x * c - self.v.z * q, self.v.y, self.v.z * c + self.v.x * q); }      // big jumps bend with the trail
         self.p = self.p + self.v * dt; let y = w.height(self.p.x, self.p.z); let t = self.v.flat().unit(); let right = v(-t.z, 0.0, t.x); let gap = self.p.y - y;
@@ -167,7 +188,7 @@ impl Rider {
         self.n = n; self.tip = self.tip * (-dt * 1.3).exp(); let l = self.tip.len(); if l > 1e-6 { self.q = (qa(self.tip * (1.0 / l), l * dt) * self.q).unit(); } self.crouch += (0.8 - self.crouch) * dt * 8.0;
         if self.down <= 0.0 { self.state = State::Ride; let s = -self.p.z; self.h = if open { let m = w.peak.normal(self.p.x, self.p.z, 5.0); m.x.atan2(-m.z) } else { (w.course(s + 26.0) - self.p.x).atan2(26.0).clamp(-1.0, 1.0) }; self.sw = 1.0; self.ghost = 1.6; self.v = heading(self.h) * if open { 6.0 } else { 10.0 }; self.charge = 0.0; self.edge = 0.0; self.lean = 0.0; }
     }
-    pub fn fall(&mut self) { self.state = State::Down; self.down = 1.05; let c = |q: f64| q.clamp(-7.0, 7.0); self.tip = v(c(self.v.z * 0.30), c(if self.w[0] != 0.0 { self.w[0] } else { 0.5 } * 0.6), c(self.v.x * -0.30)); self.combo = 0; self.chain = 0.0; self.grab = 0.0; self.hold = 0.0; self.carving = 0.0; self.w = [0.0; 2]; self.boost = 0.0; self.burning = false; self.drop_skills(); self.butter = 0.0; self.grind_name = 0; self.held = None; self.falls += 1; self.say(ev::CRASH, 0.0, 0.0, 0.0); }
+    pub fn fall(&mut self) { self.state = State::Down; self.down = 1.05; let c = |q: f64| q.clamp(-7.0, 7.0); self.tip = v(c(self.v.z * 0.30), c(if self.w[0] != 0.0 { self.w[0] } else { 0.5 } * 0.6), c(self.v.x * -0.30)); self.combo = 0; self.chain = 0.0; self.grab = 0.0; self.hold = 0.0; self.carving = 0.0; self.w = [0.0; 2]; self.boost = 0.0; self.burning = false; self.wing = false; self.drop_skills(); self.butter = 0.0; self.grind_name = 0; self.held = None; self.falls += 1; self.say(ev::CRASH, 0.0, 0.0, 0.0); }
 
     fn catch_rail(&mut self, w: &World) {
         if self.seated() { return; }

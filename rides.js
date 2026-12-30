@@ -40,6 +40,7 @@ export const SKILLS = [
   { name: 'Tweak', level: 7, how: 'In the air, hold Shift to grab, then add E to stretch it out for more points.' },
   { name: 'Layback', level: 9, how: 'Deep in a carve, hold E to lay right back and drag your hand.' },
   { name: 'Big pop', level: 12, how: 'Hold E as you let go of a fully charged jump.' },
+  { name: 'Wingsuit', level: 4, how: 'Press Jump again when you are high off the ground. Up to dive, down to float, Jump to fold it.' },
 ];
 export const need = n => 600 * (n - 1) + 90 * (n - 1) ** 2;                       // XP it takes in all to reach level n
 export const levelOf = xp => { let n = 1; while (n < 40 && xp >= need(n + 1)) n++; return n; };

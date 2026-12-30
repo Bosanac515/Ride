@@ -33,7 +33,8 @@ impl Game {
     /// What you ride and what you have learned: kept from one run to the next
     pub fn equip(&mut self, gear: (Stats, u8, u8, u32)) { self.gear = gear; let r = &mut self.rider; r.kit = gear.0; r.family = gear.1; r.style = gear.2; r.skills = gear.3; }
     fn board_heli(&mut self, seed: u32) {
-        let y = self.world.height(0.0, 0.0); self.heli = Heli { p: v(0.4, y + 10.5, 2.5), yaw: 0.35, ..Default::default() }; let mut g = Rng(seed ^ 0xA5A5); for _ in 0..3 { g.f(); } self.slide.at = if g.f() < 0.62 { g.range(620.0, 1500.0) } else { 1e9 }; self.perch(0.0);
+        let y = self.world.height(0.0, 0.0); let high = if self.gear.3 >> rider::skill::WING & 1 == 1 { 44.0 } else { 10.5 };                  // with a wingsuit on, you jump from higher up
+        self.heli = Heli { p: v(0.4, y + high, 2.5), yaw: 0.35, ..Default::default() }; let mut g = Rng(seed ^ 0xA5A5); for _ in 0..3 { g.f(); } self.slide.at = if g.f() < 0.62 { g.range(620.0, 1500.0) } else { 1e9 }; self.perch(0.0);
     }
     /// The rider waits on the skid until told to go
     fn perch(&mut self, t: f64) {
@@ -163,13 +164,18 @@ impl Game {
         self.lamps.sort_by(|a, b| a.0.total_cmp(&b.0)); for i in 0..LAMPS { let l = self.lamps.get(i).map_or((v(0.0, -999.0, 0.0), 0.0), |l| (l.1, l.2)); put(300 + i * 4, &[l.0.x, l.0.y, l.0.z, l.1]); }
         // rails and boost pads
         let mut n = 0; for r in self.world.rails.iter() { let k = (r.id % RAIL_SLOTS) as usize; if self.rail_sent[k] == r.id && r.s < es + 330.0 && r.s + r.l > es - 6.0 && n < 12 { let p = r.a - eye; put(345 + n * 5, &[k as f64, p.x, p.y, p.z, self.rail_n[k] as f64]); n += 1; } } put(344, &[n as f64]);
-        self.fx.write(eye, &mut self.dust); self.fx.write_trail(eye, &mut self.trail); let r = &self.rider; pose(&self.seen, clock, view::Way { family: r.family, style: r.style, layback: r.layback, tweak: r.tweak, pedal: r.slash }, &mut self.bones);
+        self.fx.write(eye, &mut self.dust); self.fx.write_trail(eye, &mut self.trail); let r = &self.rider; pose(&self.seen, clock, view::Way { family: r.family, style: r.style, layback: r.layback, tweak: r.tweak, pedal: r.slash, wing: r.wing }, &mut self.bones);
         // where the head ended up, for the view through the rider's eyes; and whether to leave it out of the picture
         { let b = &self.bones[16..23]; let hq = Q { v: v(b[0] as f64, b[1] as f64, b[2] as f64), w: b[3] as f64 }; let head = (hq.rot(v(6.0, 0.0, 162.0)) + v(b[4] as f64, b[5] as f64, b[6] as f64)) * 0.01; let off = at + eye + q.rot(head) - self.seen.s.p; if off.len() < 2.6 { self.rig.head = self.rig.head.lerp(off, (self.cloth_dt * 14.0).min(1.0)); } put(132, &[self.rig.pov]); }
         // the other riders: where, which way, their shadow and how they are standing
         { let racing = !self.rivals.foes.is_empty(); put(133, &[if racing { self.rivals.place(s) as f64 } else { 0.0 }, self.rivals.gap(s)]); }
         if self.cloth.kind > 0 { let b = &self.bones; let bq = Q { v: v(b[8] as f64, b[9] as f64, b[10] as f64), w: b[11] as f64 }; let bt = v(b[12] as f64, b[13] as f64, b[14] as f64); let at = at + eye; let world = |p: V3| at + q.rot(bq.rot(p) + bt) * 0.01; let half = if self.cloth.kind == 2 { 13.0 } else { 4.2 }; let (x, z) = if self.cloth.kind == 2 { (-12.5, 146.0) } else { (-10.5, 149.0) }; let up = q.rot(bq.rot(v(0.0, 0.0, 1.0))); let back = q.rot(bq.rot(v(-1.0, 0.0, 0.0))); let dt = self.cloth_dt; self.cloth.step(world(v(x, half, z)), world(v(x, -half, z)), back, world(v(-2.0, 0.0, 112.0)), up, sn.s.v, self.clock, dt); }
         self.cloth.write(eye, &mut self.cloth_out);
+        if self.rider.wing {
+            let pts = view::wings(&self.bones).map(|p| at + q.rot(p * 0.01));
+            for t in pts.chunks(3) { let m = (t[1] - t[0]).cross(t[2] - t[0]).unit(); for (p, uv) in t.iter().zip([(0.5, 0.5), (0.9, 0.5), (0.5, 0.05)]) { self.cloth_out.extend([p.x as f32, p.y as f32, p.z as f32, m.x as f32, m.y as f32, m.z as f32, uv.0, uv.1]); } }
+        }
+        put(440, &[self.rider.wing as u8 as f64]);
         let first = self.world.pads.iter().position(|p| p.s > s - 14.0).unwrap_or(0); let some: Vec<Pad> = self.world.pads.iter().skip(first).take(6).filter(|p| p.s < s + 330.0).copied().collect(); let key = (some.first().map_or(0, |p| p.s as i64), some.len()); let mut fresh = 0.0;
         if key != self.pads_key { self.pads_key = key; fresh = 1.0; self.pads.clear(); self.pads_at = some.first().map_or(V3::default(), |p| self.world.spot(p.s, p.d, 0.0)); for p in &some { let at = |i: i32, j: i32| { let q = self.world.spot(p.s + i as f64 * 0.6, p.d + (j - 2) as f64 * 0.8, 0.05) - self.pads_at; [q.x as f32, q.y as f32, q.z as f32, j as f32 / 4.0, i as f32 / 10.0] }; for i in 0..10 { for j in 0..4 { for (a, b) in [(0, 0), (0, 1), (1, 0), (1, 0), (0, 1), (1, 1)] { self.pads.extend(at(i + a, j + b)); } } } } }
         let p = self.pads_at - eye; put(410, &[p.x, p.y, p.z, (self.pads.len() / 5) as f64, fresh]); let sizes = [self.inst.len() / 8, self.dust.len() / 5, self.trail.len() / 4, self.halos.len() / 8, self.events.len() / 4]; put(416, &sizes.map(|x| x as f64)); put(421, &[self.tiles_out.len() as f64 / 6.0, self.line_n as f64, self.line_sent as f64, self.cloth_out.len() as f64 / 8.0, self.drift.ground_new.len().min(15) as f64, self.drift.map_new.len().min(15) as f64, self.hidden.0 as f64, self.hidden.1 as f64, self.tiles.missing as f64]); self.line_sent = self.line_n;

@@ -172,7 +172,7 @@ async function load() {
       else if (kind === EV.drop) { track.drops++; sent = true; if (a > 9) { ears.play('drop'); pop(`${Math.round(a)} m drop`, `+${num(b)}`, false, 1.5); } } else if (kind === EV.jump) { popup = 0; $('#trick').className = ''; ears.play('jump'); } else if (kind === EV.crack) { ears.play('crack'); pop('It let go', 'Point it straight down, or get out to the side', true, 3); }
       else if (kind === EV.safe) { track.safe = 1; ears.play('best'); pop(b ? 'Out to the side' : 'Outran it', '+1,000'); } else if (kind === EV.airbag) { ears.play('airbag'); pop('Airbag', 'That was your only one', true, 2.6); }
       else if (kind === EV.carve) { ears.play('pop'); if (clock > popup) pop('Deep carve', `+${num(b)}`, false, 1); }
-      else if (kind === EV.skill) { ears.play(a === 0 ? 'soft' : 'close', 6); pop(a === 1 ? `Butter ${Math.round(c)}` : SKILLS[a].name, `+${num(b)}`, false, 1.1); }
+      else if (kind === EV.skill) { ears.play(a === 0 ? 'soft' : 'close', 6); pop(a === 1 ? `Butter ${Math.round(c)}` : a === 5 ? `Wingsuit glide ${Math.round(c)} m` : SKILLS[a].name, `+${num(b)}`, false, 1.1); if (a === 5) store.set('ride-winged', 1); }
       else if (kind === EV.lost) { $('#fade').animate?.([{ opacity: 1 }, { opacity: 0 }], 700); pop('Wrong side of the mountain', 'The helicopter brought you back', true, 2.6); } else if (kind === EV.caught) { over = clock + 1.9; ears.play('caught'); pop('Buried', '', true, 1.8); } else if (kind === EV.time) { over = clock + 1.6; ears.play('beep'); pop('Time', '', true, 1.5); } else if (kind === EV.done) { track.home = 1; over = clock + (mode === PEAK ? 1.6 : .5); if (mode === PEAK) pop('Down', `${num(out[O.drop])} m`); }
     }
     if (sent && won_) track.sent = 1;
