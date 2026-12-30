@@ -121,7 +121,7 @@ impl Rider {
         self.v = self.v + (v(0.0, -G, 0.0) + f * (push - sign(vf) * (0.15 + mix(0.0050, 0.0034, tuck) * vf * vf + brake * 8.0 + off * 0.05 + end * 11.0))) * dt;
         let before = self.v.len(); self.v = self.v - side * (vs * k(mix(8.0 * kit.grip, 3.0, brake), dt)); if brake == 0.0 { let l = self.v.len().max(1e-9); self.v = self.v * mix(1.0, before / l, 0.85); }                       // carving turns speed, it doesn't eat it
         self.slide = mix(self.slide, (vs.abs() / 7.0 + brake * 0.7 + self.edge.abs() * sp / 72.0).clamp(0.0, 1.0), k(8.0, dt));
-        for r in w.rails.iter() { if s > r.s - 24.0 && s < r.s && r.a.z != 0.0 { let x = r.top(0.0).x - self.p.x; if x.abs() < 2.2 { let way = r.way(0.0); self.v.x += (x * 9.0 - (self.v.x - self.v.z * -(way.x / -way.z)) * 3.0) * dt * (1.0 - keys.x.abs()); } } }                        // lining up with a rail gets a little help
+        for r in w.rails.iter() { if s > r.s - 24.0 && s < r.s && r.a.z != 0.0 { let x = r.top(0.0).x - self.p.x; if x.abs() < if w.school { 4.6 } else { 2.2 } { let way = r.way(0.0); self.v.x += (x * 9.0 - (self.v.x - self.v.z * -(way.x / -way.z)) * 3.0) * dt * (1.0 - keys.x.abs()); } } }                        // lining up with a rail gets a little help
         self.p = self.p + self.v * dt; let y = w.height(self.p.x, self.p.z); let m = w.normal(self.p.x, self.p.z); let out = self.v.dot(m); let mut up = false;
         if !keys.jump && self.charge > 0.0 { let c = self.charge; let big = self.big_pop(keys); self.v = self.v + (m + UP).unit() * (3.0 + 2.4 * c) * self.kit.pop * big; self.p.y = self.p.y.max(y) + 0.02; up = true; self.say(ev::POP, c, 0.0, 0.0); }
         else if self.p.y <= y { self.p.y = y; if out < 0.0 { self.v = self.v - m * out; } }

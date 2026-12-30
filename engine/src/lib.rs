@@ -277,7 +277,14 @@ fn mode(m: u32) -> Mode { match m { 1 => Mode::Endless, 2 => Mode::Jam, 3 => Mod
 /// 0 whatever the run brings, 1 night, 2 storm
 #[no_mangle] pub extern "C" fn weather(kind: u32) { game().world.weather = kind as u8 }
 /// Line this many other riders up beside you. Call it after starting a run
-#[no_mangle] pub extern "C" fn race(n: u32, kind: u32) { let g = game(); let kind = [rivals::Kind::Race, rivals::Kind::Knockout, rivals::Kind::Takedown, rivals::Kind::School][kind as usize & 3]; g.rivals = rivals::Rivals::line_up(&g.world, n as usize, kind); if n == 0 { g.rivals = rivals::Rivals::none(); } if kind == rivals::Kind::Takedown { g.timed = true; } }
+#[no_mangle] pub extern "C" fn race(n: u32, kind: u32) { let g = game(); let kind = [rivals::Kind::Race, rivals::Kind::Knockout, rivals::Kind::Takedown, rivals::Kind::School][kind as usize & 3]; g.rivals = rivals::Rivals::line_up_from(&g.world, n as usize, kind, -g.rider.p.z); if n == 0 { g.rivals = rivals::Rivals::none(); } if kind == rivals::Kind::Takedown { g.timed = true; } }
+/// The next mountain is the one for learning on
+#[no_mangle] pub extern "C" fn school(on: u32) { game().world.school = on > 0 }
+/// For tests: metres from the middle of the trail, and metres to the lip of the next ramp (-1 for none)
+#[no_mangle] pub extern "C" fn offset() -> f64 { let g = game(); g.rider.p.x - g.world.course(-g.rider.p.z) }
+#[no_mangle] pub extern "C" fn to_ramp() -> f64 { let g = game(); let s = -g.rider.p.z; g.world.kickers.iter().filter(|k| !k.lead && k.s > s).map(|k| k.s - s).fold(f64::MAX, f64::min).min(9e3) }
+/// A full boost bar
+#[no_mangle] pub extern "C" fn fill() { game().rider.flow = 1.0 }
 #[no_mangle] pub extern "C" fn shove() { game().rivals.shove() }
 /// The shop: 0 shut, 1 glide up, unclip and walk in, 2 just walk in, 3 already on the stand. Call it after starting The Run, and draw with ui 5
 #[no_mangle] pub extern "C" fn shop(kind: u32) { let g = game(); let kind = [shop::Kind::Shut, shop::Kind::Full, shop::Kind::Short, shop::Kind::There][kind as usize & 3]; g.shop.open(&g.world, kind) }

@@ -13,7 +13,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="game.css?v=e8403115">
 <link rel="preload" href="ride.wasm?v=e8403115" as="fetch" type="application/wasm" crossorigin>
-<link rel="modulepreload" href="gl.js?v=e8403115"><link rel="modulepreload" href="engine.js?v=e8403115"><link rel="modulepreload" href="draw.js?v=e8403115"><link rel="modulepreload" href="land.js?v=e8403115"><link rel="modulepreload" href="sound.js?v=e8403115"><link rel="modulepreload" href="campaign.js?v=e8403115"><link rel="modulepreload" href="shop.js?v=e8403115"><link rel="modulepreload" href="gear.js?v=e8403115"><link rel="modulepreload" href="ghost.js?v=e8403115">
+<link rel="modulepreload" href="gl.js?v=e8403115"><link rel="modulepreload" href="engine.js?v=e8403115"><link rel="modulepreload" href="draw.js?v=e8403115"><link rel="modulepreload" href="land.js?v=e8403115"><link rel="modulepreload" href="sound.js?v=e8403115"><link rel="modulepreload" href="campaign.js?v=e8403115"><link rel="modulepreload" href="shop.js?v=e8403115"><link rel="modulepreload" href="lesson.js?v=e8403115"><link rel="modulepreload" href="gear.js?v=e8403115"><link rel="modulepreload" href="ghost.js?v=e8403115">
 <script type="module" src="game.js?v=e8403115"></script>
 </head>
 <body>
@@ -31,7 +31,7 @@
 <div id="result" hidden><p id="line"></p><ul id="did"></ul><dl id="facts"></dl></div>
 <p id="state" role="status"><noscript>The game needs JavaScript. The rest of the site works without it.</noscript></p>
 <div id="xp"><b></b><span></span><i><u></u></i></div>
-<div class="go"><button id="play" type="button" disabled>Loading</button><button id="again" type="button" hidden>Again</button><button id="other" type="button" hidden>Change run</button><button id="snap" type="button" hidden>Photo</button><button id="gearup" type="button">Shop and locker</button></div>
+<div class="go"><button id="play" type="button" disabled>Loading</button><button id="again" type="button" hidden>Again</button><button id="other" type="button" hidden>Change run</button><button id="snap" type="button" hidden>Photo</button><button id="gearup" type="button">Shop</button><button id="learn" type="button">How to ride</button></div>
 <dl class="keys kbd"><div><dt>Left, right</dt><dd>Turn. In the air, spin.</dd></div><div><dt>Up, down</dt><dd>Tuck, brake. In the air, flip.</dd></div><div><dt>Space</dt><dd>Hold, then let go to pop.</dd></div><div><dt>Shift</dt><dd>Boost. In the air, grab.</dd></div><div><dt>E</dt><dd>Skills, as you learn them.</dd></div><div><dt>F</dt><dd>Shove, in a race.</dd></div><div><dt>T</dt><dd>Hold for the emote wheel. Tap to repeat.</dd></div><div><dt>C</dt><dd>Look behind you.</dd></div><div><dt>V</dt><dd>Through your eyes, or behind.</dd></div><div><dt>N</dt><dd>Next song.</dd></div></dl>
 <dl class="keys touch"><div><dt>Drag</dt><dd>Turn. In the air, spin and flip.</dd></div><div><dt>Jump</dt><dd>Hold, then let go to pop.</dd></div><div><dt>Boost</dt><dd>Hold it. In the air, it grabs.</dd></div><div><dt>Skill</dt><dd>See Skills for what it does.</dd></div></dl>
 </main>
@@ -42,6 +42,7 @@
 <div id="goal"><i id="arrow" aria-hidden="true"></i><b id="big"></b><span id="small"></span></div>
 <div id="trick" role="status"><b></b><span></span></div>
 <div id="dash"><div id="speed"><b>0</b><span>mph</span></div><div id="flow" aria-hidden="true"><i></i></div><div id="flowname">Boost</div><div id="balance" aria-hidden="true"><i></i></div><div id="balancename">Balance</div></div>
+<div id="lesson" role="status" hidden><small></small><b></b><p></p><i aria-hidden="true"><u></u></i><button type="button">Skip this one<span class="kbd"> (Enter)</span></button></div>
 <div id="nudge" aria-hidden="true"><b class="kbd">F</b><span>Shove</span></div>
 <div id="progress" aria-hidden="true"><div id="bar"></div></div>
 </div>

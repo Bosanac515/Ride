@@ -55,7 +55,7 @@ pub struct World {
     pub decor: VecDeque<Prop>, pub lifts: VecDeque<Lift>, pub slalom: VecDeque<(f64, f64, f64)>, // decor: things placed by hand. slalom: stretches of trees on the trail (from, to, how wild)
     bins: Vec<[u8; 14]>, binned: Vec<i64>, kick_ring: Vec<Kicker>, kick_n: usize,
     cliffs: VecDeque<(f64, f64)>, plan: VecDeque<(f64, f64, f64, f64)>, planned: f64, last: u8, next_lift: f64, sections: u32, width: f64, rail_ids: u32,
-    pub ask_hour: f64, pub ask_run: Option<usize>, pub weather: u8, pub slab_props: Vec<Vec<Prop>>, pub slab_of: Vec<i64>, phase: [f64; 2],
+    pub ask_hour: f64, pub ask_run: Option<usize>, pub weather: u8, pub school: bool, pub slab_props: Vec<Vec<Prop>>, pub slab_of: Vec<i64>, phase: [f64; 2],
 }
 
 // The Run, set by hand: metres down, metres right of the middle, length
@@ -71,7 +71,7 @@ impl World {
         let mut seed: u32 = 7;                                   // the same bumps as always: The Run keeps its shape
         let mut lat = vec![0.0; LAT_N]; for l in lat.iter_mut() { seed = (seed ^ (seed >> 15)).wrapping_mul(1 | seed).wrapping_add(0x6D2B79F5); *l = ((seed ^ (seed >> 14)) as f64) / 4294967296.0 * 2.0 - 1.0; }
         World { peak: Peak::new(&lat), mode: Mode::Run, seed: 0, lat, rng: Rng(1), rows: vec![Row::default(); RING], made: START as i64 - 40, kickers: VecDeque::new(), rails: VecDeque::new(), bolts: VecDeque::new(), pads: VecDeque::new(), stickers: vec![], decor: VecDeque::new(), lifts: VecDeque::new(), slalom: VecDeque::new(),
-            bins: vec![[255; 14]; 128], binned: vec![i64::MIN; 128], kick_ring: vec![Kicker::default(); 240], kick_n: 0, cliffs: VecDeque::new(), plan: VecDeque::new(), planned: 0.0, last: 99, next_lift: 0.0, sections: 0, weather: 0, width: 18.0, rail_ids: 0, ask_hour: -1.0, ask_run: None, slab_props: (0..SLABS).map(|_| Vec::with_capacity(220)).collect(), slab_of: vec![i64::MIN; SLABS], phase: [0.0, 1.3] }
+            bins: vec![[255; 14]; 128], binned: vec![i64::MIN; 128], kick_ring: vec![Kicker::default(); 240], kick_n: 0, cliffs: VecDeque::new(), plan: VecDeque::new(), planned: 0.0, last: 99, next_lift: 0.0, sections: 0, weather: 0, school: false, width: 18.0, rail_ids: 0, ask_hour: -1.0, ask_run: None, slab_props: (0..SLABS).map(|_| Vec::with_capacity(220)).collect(), slab_of: vec![i64::MIN; SLABS], phase: [0.0, 1.3] }
     }
     pub fn endless(&self) -> bool { self.mode != Mode::Run }
     /// Time of day at a place on the mountain
@@ -193,6 +193,7 @@ impl World {
         let mut g = self.rng.clone(); let s0 = self.planned; let hard = (s0 / 5000.0).min(1.0); let first = self.sections == 0; self.sections += 1;
         let pool: &[u8] = match self.mode { Mode::Big => &[6, 6, 6, 0], Mode::Jam => &[1, 1, 3, 1, 1, 4, 1, 5], _ => &[0, 1, 2, 3, 4, 5, 1, 2] };
         let mut kind = if first { if self.mode == Mode::Jam { 1 } else if self.mode == Mode::Big { 6 } else { 0 } } else { pool[g.pick(pool.len())] }; if !first && kind == self.last && kind != 1 && kind != 6 { kind = pool[g.pick(pool.len())]; } self.last = kind;
+        if self.school { kind = if s0 < 1790.0 { 0 } else if s0 < 4190.0 { 7 } else if s0 < 5990.0 { 8 } else { 0 }; } let hard = if self.school { 0.0 } else { hard };                      // the slope for learning on: open snow, then ramps, then rails, then open again
         let bolt = |s: f64, d: f64, h: f64| Bolt { s, p: v(d, h, 0.0), got: false }; use shape::*;
         let (len, w, gully, walls) = match kind {
             0 => {                                                                         // open slope: big turns, lines of bolts to carve along, snowmen
@@ -233,6 +234,12 @@ impl World {
             6 => {                                                                         // big air: one huge ramp, then a long steep landing
                 let (l, h) = (g.range(34.0, 40.0), g.range(9.5, 12.5)); let k = s0 + 150.0; self.kick(k, 0.0, 7.0, l, h, 24.0, false); self.cliffs.push_back(((k + 46.0).round(), g.range(4.0, 7.0))); self.arc(k, 0.0, h, 33.0, 2.0 * h / l - 0.3, 6); for d in [30.0, 62.0, 92.0] { self.pads.push_back(Pad { s: s0 + d, d: 0.0 }); }
                 for i in 0..7 { for sd in [-1.0, 1.0] { self.put(LAMP, k - 60.0 + i as f64 * 26.0, sd * 15.5, if sd < 0.0 { 0.0 } else { PI }, 1.5, 0.25); self.put(if i % 2 == 0 { FLAG_R } else { FLAG_B }, k - l + i as f64 * 6.0, sd * 9.4, 0.4, 1.4, 0.0); } } (390.0, 18.0, 0.0, 1.05)
+            }
+            7 => {                                                                         // for the lesson: one friendly ramp after another
+                let k = s0 + 86.0; self.kick(k, 0.0, 5.6, 12.0, 2.7, 9.0, false); self.arc(k, 0.0, 2.7, 25.0, 0.14, 3); self.pads.push_back(Pad { s: s0 + 30.0, d: 0.0 }); for sd in [-1.0, 1.0] { self.put(FLAG_R, k - 12.0, sd * 7.4, 0.4, 1.1, 0.0); self.put(FLAG_B, k - 2.0, sd * 7.4, 0.4, 1.1, 0.0); } (150.0, 19.0, 0.0, 0.9)
+            }
+            8 => {                                                                         // and one long rail after another
+                let i = self.sections as usize; self.rail(s0 + 52.0, 0.0, 26.0, [Kind::Flat, Kind::Rainbow, Kind::Flat, Kind::Kink][i % 4]); self.bolts.push_back(bolt(s0 + 66.0, 0.0, 1.9)); for sd in [-1.0, 1.0] { self.put(FLAG_R, s0 + 46.0, sd * 3.0, 0.4, 0.9, 0.0); } (105.0, 18.0, 0.0, 0.9)
             }
             _ => {                                                                         // a little village: cabins, lamps and a long rail down the street
                 let l = 230.0; for i in 0..3 { for sd in [-1.0, 1.0] { let s = s0 + 48.0 + i as f64 * 58.0 + g.range(-8.0, 8.0) + sd * 9.0; self.put(CABIN, s, sd * g.range(25.0, 29.0), -sd * (PI / 2.0 - g.range(-0.3, 0.45)), g.range(0.95, 1.15), 4.3); } }

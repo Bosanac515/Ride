@@ -32,8 +32,10 @@ fn knock(f: &mut Foe) { f.r.state = State::Down; f.r.down = 1.9; f.r.falls += 1;
 
 impl Rivals {
     pub fn none() -> Rivals { Rivals { steady: 1.0, rng: 7, ..Default::default() } }
-    pub fn line_up(w: &World, n: usize, kind: Kind) -> Rivals {
-        let foes = WHO.iter().take(n.min(FOES)).enumerate().map(|(k, q)| { let mut r = Rider::new(w); r.family = q.family; let (s, d) = if kind == Kind::Takedown { (22.0 + 13.0 * k as f64, q.lane) } else { (2.0 + (k % 2) as f64 * 1.6, [-3.2, 3.2, -6.0, 6.0, -8.8][k]) }; r.p = w.spot(s, d, 0.0); let seen = Seen::new(&r); Foe { r, seen, s, speed: 9.0, d, shoved: 0.0, vy: 0.0, done: 0.0, steady: 1.0, rest: 5.0 + k as f64 * 1.3, aim: 0.0, hurt: 0.0, out: 0.0, cap: if kind == Kind::Takedown { 0.62 } else { 1.0 } } }).collect();
+    pub fn line_up(w: &World, n: usize, kind: Kind) -> Rivals { Rivals::line_up_from(w, n, kind, 0.0) }
+    /// `from`: how far down the hill you are already
+    pub fn line_up_from(w: &World, n: usize, kind: Kind, from: f64) -> Rivals {
+        let foes = WHO.iter().take(n.min(FOES)).enumerate().map(|(k, q)| { let mut r = Rider::new(w); r.family = q.family; let (s, d) = if kind == Kind::Takedown { (22.0 + 13.0 * k as f64, q.lane) } else { (2.0 + (k % 2) as f64 * 1.6, [-3.2, 3.2, -6.0, 6.0, -8.8][k]) }; let (s, d) = if kind == Kind::School { (from + 14.0, 3.0) } else { (s, d) }; r.p = w.spot(s, d, 0.0); let seen = Seen::new(&r); Foe { r, seen, s, speed: 9.0, d, shoved: 0.0, vy: 0.0, done: 0.0, steady: 1.0, rest: 5.0 + k as f64 * 1.3, aim: 0.0, hurt: 0.0, out: 0.0, cap: if kind == Kind::Takedown { 0.62 } else { 1.0 } } }).collect();
         Rivals { foes, kind, steady: 1.0, fuse: 26.0, rng: 7 + (w.seed & 0xffff) * 2, ..Default::default() }
     }
     fn dice(&mut self) -> f64 { self.rng ^= self.rng << 13; self.rng ^= self.rng >> 17; self.rng ^= self.rng << 5; self.rng as f64 / u32::MAX as f64 }
