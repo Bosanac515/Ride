@@ -38,7 +38,7 @@ pub fn camera(eye: V3, target: V3, fov: f64, aspect: f64, near: f64, far: f64, s
 pub struct Rig { yaw: Glide, tilt: Glide, y: Option<Glide>, back: Glide, up: Glide, fov: Glide, roll: Glide, lift: Glide, side: Glide, pub shake: f64, swoop: f64, rear: f64, pub look_back: bool, pub pov: f64, pub head: V3 }
 /// What the camera is doing: showing the rider off, chasing, waiting at the helicopter's door, looking around for a photo, or looking back up at the line you rode
 #[derive(Clone, Copy)]
-pub enum Shot { Menu, Play, Over, Door(V3, f64), Photo(f64, f64, f64, f64), Back(V3, V3, f64) }
+pub enum Shot { Menu, Chair, Play, Over, Door(V3, f64), Photo(f64, f64, f64, f64), Back(V3, V3, f64) }
 #[derive(Clone, Copy)]
 pub struct Look { pub dt: f64, pub clock: f64, pub aspect: f64, pub shot: Shot, pub calm: bool, pub near: f64, pub first: bool }
 impl Rig {
@@ -57,6 +57,10 @@ impl Rig {
     pub fn look(&mut self, w: &World, s: &Seen, r: &Rider, l: Look) -> Cam {
         let tall = l.aspect < 1.0; let still = if l.calm { 0.0 } else { l.clock }; let p = s.s.p; let fwd = s.s.v.flat(); let yaw = if fwd.len() > 1.0 { fwd.x.atan2(-fwd.z) } else { r.h }; let around = |a: f64, d: f64, up: f64| p + v(-(a - yaw).sin() * d, up, (a - yaw).cos() * d); let far = if w.mode == Mode::Peak { 7000.0 } else { 1600.0 }; let clear = |mut e: V3, by: f64| { e.y = e.y.max(w.height(e.x, e.z) + by); e };
         if let Shot::Photo(a, b, d, side) = l.shot { let (sb, cb) = b.sin_cos(); let aim = p + UP * 0.95; let e = clear(aim + v(a.sin() * cb * d, sb * d, a.cos() * cb * d), 0.35); return camera(e, aim, if tall { 54.0 } else { 46.0 }, l.aspect, 0.2, far, if tall { 0.0 } else { side }, if tall { side * 1.1 } else { 0.0 }, 0.0); }
+        if let Shot::Chair = l.shot {                                                  // from just ahead and to one side, looking back past the rider at the valley
+            let up = heading(r.h); let right = v(-up.z, 0.0, up.x); let a = 0.75 + (l.clock * 0.16).sin() * 0.55; let e = p + (up * a.cos() - right * a.sin()) * 5.6 + UP * 1.9;                  // the outer side: the other cable's chairs never get in the way
+            return camera(e, p + UP * 0.9, if tall { 62.0 } else { 52.0 }, l.aspect, 0.2, far, 0.0, 0.0, 0.0);
+        }
         let play = matches!(l.shot, Shot::Play);
         let (eye, aim) = match l.shot {
             Shot::Over | Shot::Back(..) => { let a = -0.5 + (still * 0.18).sin() * 0.30; (around(a, 6.4, 2.0), p + UP * 1.2) }
@@ -93,11 +97,14 @@ fn clear(p: V3, a: V3, b: V3, r: f64, fallback: V3) -> V3 {
 pub const BONES: usize = 15;
 /// How the body is standing: on what, in which style, and what it is playing at
 #[derive(Clone, Copy, Default)]
-pub struct Way { pub family: u8, pub style: u8, pub layback: f64, pub tweak: f64, pub pedal: f64, pub wing: bool }
+pub struct Way { pub family: u8, pub style: u8, pub layback: f64, pub tweak: f64, pub pedal: f64, pub wing: bool, pub sit: bool }
 /// Not something you ride: how you hold yourself in a wingsuit
 const WING: u8 = 8;
+/// Sitting on the chairlift
+const CHAIR: u8 = 9;
 fn set(out: &mut [f32], i: usize, q: Q, from: V3, to: V3) { let o = to - q.rot(from); for (k, x) in [q.v.x, q.v.y, q.v.z, q.w, o.x, o.y, o.z, 0.0].iter().enumerate() { out[i * 8 + k] = *x as f32; } }
 pub fn pose(s: &Seen, t: f64, way: Way, out: &mut [f32]) {
+    if way.sit { facing(s, t, Way { family: CHAIR, ..way }, out); return; }
     if way.wing { facing(s, t, Way { family: WING, ..way }, out); return; }
     if way.family == family::BOARD { sideways(s, t, way, out); set(out, 13, Q::default(), V3::default(), v(0.0, 0.0, -900.0)); set(out, 14, Q::default(), V3::default(), v(0.0, 0.0, -900.0)); } else { facing(s, t, way, out); }
 }
@@ -115,6 +122,7 @@ fn facing(s: &Seen, t: f64, way: Way, out: &mut [f32]) {
             feet = if fam == SKWAL { [v(17.0, 1.0, 13.0), v(-27.0, -1.0, 13.0)] } else { [v(-3.5, fy, 13.0), v(-3.5, -fy, 13.0)] };
             hands = [v(20.0 - c * 4.0, 37.0, 96.0 - c * 24.0), v(20.0 - c * 4.0, -37.0, 96.0 - c * 24.0)]; head_up = -0.05 - c * 0.25;
         }
+        CHAIR => { pel = v(-8.0, 0.0, 56.0); lean = -0.05; feet = [v(30.0, 15.0, 15.0), v(30.0, -15.0, 15.0)]; hands = [v(19.0, 17.0, 69.0), v(19.0, -17.0, 69.0)]; knee_out = 0.1; head_up = 0.0; }
         WING => { pel = v(-4.0, 0.0, 87.0); lean = 0.06; feet = [v(-4.0, 26.0, 13.0), v(-4.0, -26.0, 13.0)]; hands = [v(-10.0, 72.0, 126.0), v(-10.0, -72.0, 126.0)]; knee_out = 0.1; head_up = -1.05; }
         SCOOT => { pel = v(-17.0 - c * 6.0, 0.0, 87.0 - c * 17.0 + s.legs * 70.0); lean = 0.34 + c * 0.35; feet = [v(-9.0, 9.0, 21.0), v(-27.0, -9.0, 21.0)]; hands = [v(21.0, 24.0, 101.0), v(21.0, -24.0, 101.0)]; knee_out = 0.25; head_up = -0.2; }
         BIKE => { pel = v(-15.0, 0.0, 60.0 - c * 6.0 + s.legs * 35.0); lean = 0.26 + c * 0.50; feet = [v(25.0, 20.0, 16.0), v(25.0, -20.0, 16.0)]; hands = [v(22.0, 23.0, 92.0), v(22.0, -23.0, 92.0)]; knee_out = 0.30; head_up = -0.25; }

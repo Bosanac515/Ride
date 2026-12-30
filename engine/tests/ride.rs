@@ -86,3 +86,19 @@ fn pits(p: &peak::Peak) -> Vec<(f64, f64, f64)> {
         assert!(opened && far > 80.0 && falls == 0);
     }
 }
+/// Ride the lift from the village to the top, hop off, and ride home
+#[test] fn up_the_lift_and_down_again() {
+    for seed in [3u32, 29, 77] {
+        let mut g = Game::new(); g.start(Mode::Peak, seed); g.chairlift(); assert!(g.lift.riding);
+        for p in &g.world.lifts[0].tops { assert!(p.y - g.world.height(p.x, p.z) > 9.0, "a tower is buried at {p:?}"); }
+        let mut t = 0.0; let mut off = None; let mut low: f64 = 1e9;
+        while t < 400.0 && !g.over {
+            let keys = if g.lift.riding { Keys::default() } else { bot::drive(&g.world, &g.rider) };
+            g.tick(STEP * 1.0001, keys, false); t += STEP; g.rider.events.clear();                  // (the open mountain has no slabs to build)
+            assert!(g.rider.p.x.is_finite() && g.rider.p.y.is_finite() && g.rider.q.w.is_finite());
+            if g.lift.riding { low = low.min(g.rider.p.y - g.world.height(g.rider.p.x, g.rider.p.z)); } else if off.is_none() { off = Some((t, -g.rider.p.z)); }
+        }
+        let (at, s) = off.expect("never got to the top"); println!("lift {seed}: top after {at:.0} s at {s:.0} m, lowest the chair came {low:.1} m, run over {} at {t:.0} s, {} falls", g.over, g.rider.falls);
+        assert!(at > 20.0 && at < 80.0 && s < 120.0 && low > 1.0 && g.over);
+    }
+}

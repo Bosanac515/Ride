@@ -12,11 +12,11 @@ struct Band { s: f64, h: f64, k: f64 }
 pub struct Lane { pub c: f64, pub a: f64, pub p: f64, pub q: f64, pub half: f64 }
 #[derive(Default)]
 pub struct Cell { pub props: Vec<Prop>, pub low: f64, pub high: f64, pub used: u32 }
-pub struct Peak { lat: Vec<f64>, off: [f64; 8], base: Vec<f64>, bands: Vec<Band>, pub cells: HashMap<(i32, i32), Cell>, pub seed: u32, pub drop: f64, pub hour: f64, pub home: V3, pub lanes: [Lane; 2], spare: Vec<Vec<Prop>>, spiny: f64, woody: f64 }
+pub struct Peak { lat: Vec<f64>, off: [f64; 8], base: Vec<f64>, bands: Vec<Band>, pub cells: HashMap<(i32, i32), Cell>, pub seed: u32, pub drop: f64, pub hour: f64, pub home: V3, pub lanes: [Lane; 2], pub line: Option<[f64; 4]>, spare: Vec<Vec<Prop>>, spiny: f64, woody: f64 }
 
 impl Peak {
-    pub fn new(lat: &[f64]) -> Peak { Peak { lat: lat.to_vec(), off: [0.0; 8], base: vec![], bands: vec![], cells: HashMap::new(), seed: 0, drop: 0.0, hour: 1.0, home: V3::default(), lanes: [Lane::default(); 2], spare: vec![], spiny: 1.0, woody: 1.0 } }
-    pub fn make(&mut self, seed: u32, hour: f64) {
+    pub fn new(lat: &[f64]) -> Peak { Peak { lat: lat.to_vec(), off: [0.0; 8], base: vec![], bands: vec![], cells: HashMap::new(), seed: 0, drop: 0.0, hour: 1.0, home: V3::default(), lanes: [Lane::default(); 2], line: None, spare: vec![], spiny: 1.0, woody: 1.0 } }
+    pub fn make(&mut self, seed: u32, hour: f64) { self.line = None;
         let mut g = Rng(seed.wrapping_mul(0x9E37_79B1) ^ 0x51ED_270B); for _ in 0..4 { g.f(); } self.seed = seed; self.spiny = g.range(0.55, 1.35); self.woody = g.range(0.75, 1.25);
         self.hour = if hour >= 0.0 { hour } else { [0.35, 0.85, 1.05, 1.2, 1.8, 2.55][g.pick(6)] };
         for (k, (c, a, half)) in [(-82.0, 40.0, 14.0), (96.0, 28.0, 10.0)].into_iter().enumerate() { self.lanes[k] = Lane { c: c + g.range(-20.0, 20.0), a: a * g.range(0.75, 1.2), p: g.range(0.0, TAU), q: g.range(0.0, TAU), half }; }
@@ -70,7 +70,9 @@ impl Peak {
     pub fn forest(&self, x: f64, z: f64) -> f64 { let s = -z; let line = 0.36 + 0.05 * self.noise(x / 200.0, 3.0); let up = ease(line * FOOT, (line + 0.20) * FOOT, s); if up <= 0.0 { return 0.0; } let clear = 1.0 - ease(90.0, 40.0, (x - self.home.x).hypot(z - self.home.z)); up * ease(-0.18, 0.38, self.noise(x / 125.0 + self.off[5], s / 210.0)) * self.woody.min(1.1) * clear }
 
     // ---------------------------------------------------------- trees and rocks
-    fn cleared(&self, x: f64, z: f64, room: f64) -> bool { let s = -z; s > 0.0 && (0..2).any(|k| (x - self.lane_x(k, s)).abs() < self.lanes[k].half + room) }
+    fn cleared(&self, x: f64, z: f64, room: f64) -> bool { let s = -z; s > 0.0 && ((0..2).any(|k| (x - self.lane_x(k, s)).abs() < self.lanes[k].half + room) || self.line.is_some_and(|[x0, s0, x1, s1]| s > s0 - 20.0 && s < s1 + 20.0 && (x - mix(x0, x1, (s - s0) / (s1 - s0))).abs() < 7.0 + room)) }
+    /// Cut the trees back for a chairlift
+    pub fn string_lift(&mut self, x0: f64, s0: f64, x1: f64, s1: f64) { self.line = Some([x0, s0, x1, s1]); for (_, mut c) in self.cells.drain() { c.props.clear(); if self.spare.len() < 900 { self.spare.push(c.props); } } }
     pub fn plant(&mut self, i: i32, j: i32) {
         if self.cells.contains_key(&(i, j)) { return; } let mut out = self.spare.pop().unwrap_or_default(); let (x0, z0) = (i as f64 * CELL, j as f64 * CELL); let mut g = Rng(self.seed ^ (i as u32).wrapping_mul(0x8DA6_B343) ^ (j as u32).wrapping_mul(0xD816_3841)); for _ in 0..3 { g.f(); }
         let (cx, cz) = (x0 + CELL / 2.0, z0 + CELL / 2.0); let f = self.forest(cx, cz); let s = -cz; let n = (f * 9.5 + g.f() * 0.95 * (f > 0.02) as u8 as f64) as usize; let mut low = f64::MAX; let mut high = f64::MIN;

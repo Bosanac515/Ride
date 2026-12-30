@@ -2,6 +2,7 @@
 //! everything worth drawing as plain numbers. No drawing and no sound in here.
 pub mod bot; pub mod cloth; pub mod drift; pub mod fx; pub mod horizon; pub mod math; pub mod peak; pub mod rider; pub mod sky; pub mod slab; pub mod tiles; pub mod view; pub mod world;
 pub mod rivals;
+pub mod chairlift;
 use cloth::Cloth; use drift::Drift; use fx::Fx; use horizon::Horizon; use math::*; use peak::{Peak, CELL, FOOT}; use tiles::Tiles; use rider::*; use slab::*; use std::cell::UnsafeCell; use view::*; use world::*;
 
 pub const STEP: f64 = 1.0 / 120.0;
@@ -16,7 +17,7 @@ struct Heli { p: V3, yaw: f64, pitch: f64, phase: u8, t: f64 }
 struct Slide { on: bool, x: f64, t: f64, at: f64, done: bool }
 
 pub struct Game {
-    pub tiles: Tiles, pub drift: Drift, pub cloth: Cloth, pub horizon: Horizon, heli: Heli, slide: Slide, pub airbag: bool, line: Vec<f32>, line_n: usize, line_sent: usize, line_last: Option<V3>, tiles_out: Vec<f32>, cloth_out: Vec<f32>, cloth_dt: f64, frame_n: u32, last_eye: V3, after: f64, pub photo: (f64, f64, f64, f64), pub hidden: (u32, u32), pub timed: bool, pub gear: (Stats, u8, u8, u32), pub first: bool, pub rivals: rivals::Rivals, foes: Vec<f32>,
+    pub tiles: Tiles, pub drift: Drift, pub cloth: Cloth, pub horizon: Horizon, heli: Heli, slide: Slide, pub airbag: bool, line: Vec<f32>, line_n: usize, line_sent: usize, line_last: Option<V3>, tiles_out: Vec<f32>, cloth_out: Vec<f32>, cloth_dt: f64, frame_n: u32, last_eye: V3, after: f64, pub photo: (f64, f64, f64, f64), pub hidden: (u32, u32), pub timed: bool, pub gear: (Stats, u8, u8, u32), pub first: bool, pub lift: chairlift::Chairlift, pub rivals: rivals::Rivals, foes: Vec<f32>,
     pub world: World, pub rider: Rider, old: Snap, seen: Seen, rig: Rig, pub build: Builder, fx: Fx, left: f64, clock: f64, pub keys: Keys, pub front: f64, pub time_left: f64, stopping: bool, pub over: bool, pub robot: bool,
     out: Vec<f32>, bones: Vec<f32>, inst: Vec<f32>, buckets: Vec<Vec<f32>>, dust: Vec<f32>, trail: Vec<f32>, halos: Vec<f32>, events: Vec<f32>, lamps: Vec<(f64, V3, f64)>, pads: Vec<f32>, pads_at: V3, pads_key: (i64, usize), pub rail_sent: Vec<u32>, rail_mesh: Vec<f32>, rail_n: Vec<u32>,
 }
@@ -24,11 +25,11 @@ pub struct Game {
 impl Game {
     pub fn new() -> Game {
         let mut world = World::new(); world.reset(Mode::Run, 1); let rider = Rider::new(&world); let old = snap(&rider); let seen = Seen::new(&rider); let rig = Rig::new(&rider);
-        Game { tiles: Tiles::new(), drift: Drift::new(), cloth: Cloth::new(), horizon: Horizon::new(), heli: Heli::default(), slide: Slide::default(), airbag: true, line: Vec::with_capacity(LINE * 12), line_n: 0, line_sent: 0, line_last: None, tiles_out: vec![], cloth_out: vec![], cloth_dt: 0.0, frame_n: 0, last_eye: V3::default(), after: 0.0, photo: (0.6, 0.15, 5.0, 0.0), hidden: (0, 0), timed: false, gear: (Stats::default(), 0, 0, 0), first: false, rivals: rivals::Rivals::none(), foes: vec![0.0; rivals::FOES * FOE], world, rider, old, seen, rig, build: Builder::new(), fx: Fx::new(), left: 0.0, clock: 0.0, keys: Keys::default(), front: -90.0, time_left: 120.0, stopping: false, over: false, robot: false, out: vec![0.0; OUT], bones: vec![0.0; view::BONES * 8], inst: Vec::with_capacity(8 * 4096), buckets: vec![Vec::with_capacity(8 * 256); SHAPES], dust: Vec::with_capacity(fx::DUST * 5), trail: Vec::with_capacity(fx::TRAIL * 8), halos: Vec::with_capacity(8 * 256), events: Vec::with_capacity(256), lamps: vec![], pads: vec![], pads_at: V3::default(), pads_key: (0, 99), rail_sent: vec![0; RAIL_SLOTS as usize], rail_mesh: vec![], rail_n: vec![0; RAIL_SLOTS as usize] }
+        Game { tiles: Tiles::new(), drift: Drift::new(), cloth: Cloth::new(), horizon: Horizon::new(), heli: Heli::default(), slide: Slide::default(), airbag: true, line: Vec::with_capacity(LINE * 12), line_n: 0, line_sent: 0, line_last: None, tiles_out: vec![], cloth_out: vec![], cloth_dt: 0.0, frame_n: 0, last_eye: V3::default(), after: 0.0, photo: (0.6, 0.15, 5.0, 0.0), hidden: (0, 0), timed: false, gear: (Stats::default(), 0, 0, 0), first: false, rivals: rivals::Rivals::none(), lift: Default::default(), foes: vec![0.0; rivals::FOES * FOE], world, rider, old, seen, rig, build: Builder::new(), fx: Fx::new(), left: 0.0, clock: 0.0, keys: Keys::default(), front: -90.0, time_left: 120.0, stopping: false, over: false, robot: false, out: vec![0.0; OUT], bones: vec![0.0; view::BONES * 8], inst: Vec::with_capacity(8 * 4096), buckets: vec![Vec::with_capacity(8 * 256); SHAPES], dust: Vec::with_capacity(fx::DUST * 5), trail: Vec::with_capacity(fx::TRAIL * 8), halos: Vec::with_capacity(8 * 256), events: Vec::with_capacity(256), lamps: vec![], pads: vec![], pads_at: V3::default(), pads_key: (0, 99), rail_sent: vec![0; RAIL_SLOTS as usize], rail_mesh: vec![], rail_n: vec![0; RAIL_SLOTS as usize] }
     }
     pub fn start(&mut self, mode: Mode, seed: u32) {
         self.world.reset(mode, seed); self.rider = Rider::new(&self.world); self.equip(self.gear); self.old = snap(&self.rider); self.seen = Seen::new(&self.rider); self.rig = Rig::new(&self.rider); self.build.reset(); self.fx.clear(); self.left = 0.0; self.front = -95.0; self.time_left = 120.0; self.stopping = false; self.over = false; self.pads_key = (0, 99); self.rail_sent.fill(0); self.rail_n.fill(0);
-        self.horizon.clear(); self.cloth.reset(); self.line.clear(); self.line_n = 0; self.line_sent = 0; self.line_last = None; self.after = 0.0; self.rivals = rivals::Rivals::none(); self.timed = mode == Mode::Jam; self.airbag = true; self.slide = Slide::default(); if mode == Mode::Peak { self.tiles.reset(); self.drift.reset(); self.board_heli(seed); }
+        self.horizon.clear(); self.cloth.reset(); self.line.clear(); self.line_n = 0; self.line_sent = 0; self.line_last = None; self.after = 0.0; self.rivals = rivals::Rivals::none(); self.lift = Default::default(); self.timed = mode == Mode::Jam; self.airbag = true; self.slide = Slide::default(); if mode == Mode::Peak { self.tiles.reset(); self.drift.reset(); self.board_heli(seed); }
     }
     /// What you ride and what you have learned: kept from one run to the next
     pub fn equip(&mut self, gear: (Stats, u8, u8, u32)) { self.gear = gear; let r = &mut self.rider; r.kit = gear.0; r.family = gear.1; r.style = gear.2; r.skills = gear.3; }
@@ -39,6 +40,11 @@ impl Game {
     /// The rider waits on the skid until told to go
     fn perch(&mut self, t: f64) {
         let h = &mut self.heli; let hover = v((t * 0.7).sin() * 0.35, (t * 1.1).sin() * 0.22, (t * 0.5).cos() * 0.25); let (s, c) = h.yaw.sin_cos(); let r = &mut self.rider; let o = v(1.40, -1.43, -0.1); r.state = State::Perch; r.p = h.p + hover + v(c * o.x + s * o.z, o.y, -s * o.x + c * o.z); r.v = V3::default(); r.h = -h.yaw; let f = v(-s, 0.0, -c); r.n = UP; r.q = Q::basis(f.cross(UP), f, UP); r.crouch = 0.5; r.first = true; self.old = snap(r); self.seen = Seen::new(&self.rider);
+    }
+    /// Start at the bottom instead: up the chairlift, and the helicopter waits for you in the valley
+    pub fn chairlift(&mut self) {
+        if self.world.mode != Mode::Peak { return; }
+        self.lift = chairlift::Chairlift::board(&mut self.world); self.heli.phase = 2; self.slide.at = 1e9; let r = &mut self.rider; self.lift.start_at(&self.world, r); self.old = snap(r); self.seen = Seen::new(r); self.rig = Rig::new(r);
     }
     /// Put the rider somewhere down the mountain: for pictures and tests
     pub fn place(&mut self, s: f64) { if self.world.mode == Mode::Peak { let r = &mut self.rider; r.state = State::Ride; r.p = v(0.0, self.world.height(0.0, -s), -s); r.v = v(0.0, 0.0, -14.0); r.h = 0.0; r.first = false; self.heli.phase = 2; self.old = snap(r); self.seen = Seen::new(r); self.rig = Rig::new(r); self.rig.jump_in(); return; } let mut at = 0.0; while at < s { at = (at + 40.0).min(s); self.world.extend(at + 560.0); } let r = &mut self.rider; r.p = self.world.spot(s, 0.0, 0.0); let c = (self.world.course(s + 6.0) - self.world.course(s)) / 6.0; r.h = c.atan(); r.v = heading(r.h) * 24.0; r.n = self.world.normal(r.p.x, r.p.z); self.front = s - 95.0; self.old = snap(r); self.seen = Seen::new(r); self.rig = Rig::new(r); self.rig.jump_in(); }
@@ -51,7 +57,13 @@ impl Game {
             // in a storm the wind shoves you about, most of all in the air
             let storm = self.world.storm(-self.rider.p.z); if storm > 0.3 && !auto && matches!(self.rider.state, State::Air | State::Ride) { let t = self.rider.time; self.rider.v.x += ((t * 0.73).sin() + 0.5 * (t * 1.91).sin()) * storm * if self.rider.state == State::Air { 1.7 } else { 0.7 } * STEP; }
             if self.rivals.step(&self.world, &mut self.rider, STEP) && !auto { self.rig.shake = self.rig.shake.max(0.07); }
-            self.rider.step(&mut self.world, keys, STEP); self.left -= STEP; if self.world.mode == Mode::Peak { self.carve(); }
+            self.left -= STEP;
+            if self.lift.riding {
+                let jumped = self.lift.d; let off = self.lift.step(&self.world, &mut self.rider, keys.jump && !auto, STEP);
+                if off || self.lift.d - jumped > 20.0 { self.old = snap(&self.rider); self.seen = Seen::new(&self.rider); self.rig = Rig::new(&self.rider); self.rig.jump_in(); self.drift.reset(); self.line_last = None; }
+                continue;
+            }
+            self.rider.step(&mut self.world, keys, STEP); if self.world.mode == Mode::Peak { self.carve(); }
             if !auto && !self.over { self.rules(STEP); }
         }
         let a = (self.left / STEP).clamp(0.0, 1.0); self.seen.see(&self.world, &self.old, &self.rider, a, dt); self.fx.riding(&self.world, &self.rider, &self.seen, dt);
@@ -100,12 +112,12 @@ impl Game {
 
     pub fn frame(&mut self, dt: f64, aspect: f64, ui: u8, calm: bool, detail: f64) {
         self.cloth_dt = if ui == 4 && self.photo.3 == 0.0 { 0.0 } else { dt }; self.clock += dt; self.frame_n = self.frame_n.wrapping_add(1); let peak = self.world.mode == Mode::Peak; let near = if ui == 1 { 1.0 - ease(4.0, 45.0, self.gap()) } else { 0.0 };
-        if peak { if ui != 4 { self.fly_heli(dt); } if self.rider.state == State::Perch && (ui == 1 || ui == 0) { self.perch(self.clock); } }
+        if peak { if ui != 4 { self.fly_heli(dt); } if self.rider.state == State::Perch && !self.lift.riding && (ui == 1 || ui == 0) { self.perch(self.clock); } }
         match ui { 1 => self.tick(dt, self.keys, false), 0 if !calm && !(peak && self.rider.state == State::Perch) => self.tick(dt, Keys::default(), true), 3 => { self.after += dt; if self.over && self.world.mode == Mode::Endless { self.front += (self.gap() + 26.0).max(0.0) * dt * 0.9; } self.tick(dt, Keys::default(), false); } 4 => {} _ => { let r = &self.rider; self.seen.see(&self.world, &self.old, r, 1.0, dt); } }
         if peak { let p = self.seen.s.p; let on = self.rider.state != State::Perch; let v0 = self.seen.s.v.flat(); let ahead = if v0.len() > 0.5 { v0.unit() * 2.5 } else { V3::default() }; if on || p.y < self.world.height(p.x, p.z) + 40.0 { self.drift.follow(&mut self.world.peak, p, ahead); } self.drift.seal(); }
         self.events.clear(); let evs = std::mem::take(&mut self.rider.events); for e in evs.iter() { self.fx.event(e, &self.rider, &self.seen); match e.kind { ev::CRASH | ev::CAUGHT => self.rig.shake = 0.24, ev::LAND if e.a > 3.0 => self.rig.shake = self.rig.shake.max((e.a * 0.010).min(0.13)), ev::SNOWMAN => self.rig.shake = self.rig.shake.max(0.06), ev::CRACK | ev::AIRBAG => self.rig.shake = 0.2, ev::DROP => self.rig.shake = self.rig.shake.max(0.16), _ => {} } self.events.extend([e.kind as f32, e.a as f32, e.b as f32, e.c as f32]); }
         if (self.world.mode == Mode::Endless || self.slide.on) && (ui == 1 || ui == 3) { let gap = self.gap(); self.fx.slide(&self.world, &self.seen, gap, self.front, dt); } if peak && self.frame_n % 5 == 0 && ui != 4 { let h = self.world.peak.home; if (h - self.seen.s.p).len() < 1500.0 { let p = h + v(9.0, 0.3, 9.0); self.fx.puff(p, v(0.8, 1.4, 0.2), 1, 0.8, fx::kind::SMOKE, 3.6); } } if ui != 4 { self.fx.age(dt); }
-        let shot = match ui { 1 if self.rider.state == State::Perch => Shot::Door(self.heli.p, 0.0), 1 => Shot::Play, 0 if peak && self.rider.state == State::Perch => Shot::Door(self.heli.p, 1.0), 3 if peak && self.line_n > 60 => { let h = self.world.peak.home; let y = self.world.height(h.x, h.z); let t = ease(1.2, 5.0, self.after); let a = (self.after * 0.05).sin() * 260.0; Shot::Back(v(h.x + a + 60.0, y + 300.0, h.z - 620.0), v(h.x * 0.3, y * 0.52, -FOOT * 0.60), t) } 3 => Shot::Over, 4 => Shot::Photo(self.photo.0, self.photo.1, self.photo.2, self.photo.3), _ => Shot::Menu };
+        let shot = match ui { 0 | 1 if self.lift.riding => Shot::Chair, 1 if self.rider.state == State::Perch => Shot::Door(self.heli.p, 0.0), 1 => Shot::Play, 0 if peak && self.rider.state == State::Perch => Shot::Door(self.heli.p, 1.0), 3 if peak && self.line_n > 60 => { let h = self.world.peak.home; let y = self.world.height(h.x, h.z); let t = ease(1.2, 5.0, self.after); let a = (self.after * 0.05).sin() * 260.0; Shot::Back(v(h.x + a + 60.0, y + 300.0, h.z - 620.0), v(h.x * 0.3, y * 0.52, -FOOT * 0.60), t) } 3 => Shot::Over, 4 => Shot::Photo(self.photo.0, self.photo.1, self.photo.2, self.photo.3), _ => Shot::Menu };
         let cam = self.rig.look(&self.world, &self.seen, &self.rider, Look { dt, clock: if calm { 0.0 } else { self.clock }, aspect, shot, calm, near, first: self.first }); self.write(&cam, ui, calm, detail, near); let l = self.world.sun(-self.seen.s.p.z); self.write_foes(&cam, l);
     }
 
@@ -144,10 +156,13 @@ impl Game {
             } } pk.prune(now, 2600);
         } }
         self.hidden = hidden;
+        if peak { for l in self.world.lifts.iter() { for (j, &top) in l.tops.iter().enumerate() {                       // the towers of the chairlift on the open mountain
+            let rel = top - eye; if rel.len() > 420.0 || seen(rel - UP * 5.0, 9.0) <= 0.0 { continue; } let (a, b) = (l.tops[j.saturating_sub(1)], l.tops[(j + 1).min(l.tops.len() - 1)]); let yaw = (a.x - b.x).atan2(a.z - b.z); let base = self.world.height(top.x, top.z); let more = top.y - 10.55 - base;
+            add(shape::PYLON as usize, rel - UP * 10.55, 1.0, yaw, 0.0, 1.0, 0.5); if more > 0.3 { add(shape::CABLE as usize, rel - UP * (10.55 + more * 0.5), 0.34, yaw, PI / 2.0, (more + 1.0) / 0.34, 0.5); } } } }
         for l in self.world.lifts.iter() { for j in 0..l.tops.len().saturating_sub(1) {                         // the chairlift: cables that sag, chairs that ride up one side and down the other
-            let (a, b) = (l.tops[j], l.tops[j + 1]); if a.z == 0.0 || b.z == 0.0 || -a.z > es + 330.0 || -b.z < es - 10.0 { continue; } let along = b - a; let len = along.len(); let right = v(-along.z, 0.0, along.x).unit(); let sag = 1.0; let at = |t: f64, sd: f64| a + along * t + right * (2.6 * sd) - UP * (4.0 * sag * t * (1.0 - t)); let yaw = (-along.x).atan2(-along.z);
+            let (a, b) = (l.tops[j], l.tops[j + 1]); if a.z == 0.0 || b.z == 0.0 || if peak { (a - eye).len() > 420.0 } else { -a.z > es + 330.0 || -b.z < es - 10.0 } { continue; } let along = b - a; let len = along.len(); let right = v(-along.z, 0.0, along.x).unit(); let sag = 1.0; let at = |t: f64, sd: f64| a + along * t + right * (2.6 * sd) - UP * (4.0 * sag * t * (1.0 - t)); let yaw = (-along.x).atan2(-along.z);
             for sd in [-1.0, 1.0] { for c in 0..3 { let (p, q) = (at(c as f64 / 3.0, sd), at((c + 1) as f64 / 3.0, sd)); let d = q - p; let mid = (p + q) * 0.5 - eye; if seen(mid, 9.0) > 0.0 { add(shape::CABLE as usize, mid, 0.035, yaw, (d.y).atan2(d.flat().len()), d.len() / 0.035, 0.5); } }
-                let run = clock * 2.6; let first = (j as f64 * 42.0 + run * sd).rem_euclid(17.0); let mut t = 17.0 - first; while t < len { let p = at(t / len, sd) - eye; if seen(p, 4.0) > 0.0 && p.len() < 260.0 { add(shape::CHAIR as usize, p, 1.0, yaw + if sd < 0.0 { PI } else { 0.0 }, (clock * 1.3 + t).sin() * 0.04, 1.0, 0.5); } t += 17.0; } } } }
+                let run = if peak { if self.lift.riding { self.lift.d - self.lift.speed * (STEP - self.left).max(0.0) - self.lift.len } else { clock * 2.6 - self.lift.len } } else { clock * 2.6 }; let len = if peak { along.flat().len() } else { len }; let first = if peak { (j as f64 * len + run * sd).rem_euclid(17.0) } else { (j as f64 * 42.0 + run * sd).rem_euclid(17.0) }; let mut t = 17.0 - first; while t < len { let p = at(t / len, sd) - eye; if seen(p, 4.0) > 0.0 && p.len() < 260.0 { add(shape::CHAIR as usize, p, 1.0, yaw + if sd > 0.0 { PI } else { 0.0 }, if self.lift.riding { 0.0 } else { (clock * 1.3 + t).sin() * 0.04 }, 1.0, 0.5); } t += 17.0; } } } }
         for b in self.world.bolts.iter() { if b.got || b.p.z == 0.0 || b.s < es - 2.0 || b.s > es + 190.0 { continue; } let p = b.p + UP * ((clock * 2.2 + b.s).sin() * 0.12) - eye; let z = seen(p, 2.0); if z > 0.0 { add(BOLT, p, 0.62, clock * 1.9 + b.s, 0.0, 1.0, 0.5); halo(p, 2.5, [0.08, 0.80, 0.62], 0.34 + 0.12 * dark); } }
         let mut tokens = 0; for (i, t) in self.world.stickers.iter().enumerate() { if self.rider.got[i] || t.0 < es - 2.0 || t.0 > es + 280.0 || t.1.z == 0.0 { continue; } let p = t.1 + UP * ((clock * 2.2 + t.0).sin() * 0.14) - eye; if seen(p, 3.0) > 0.0 { halo(p, 5.0, [1.0, 0.74, 0.30], 0.5); put(200 + tokens * 5, &[i as f64, p.x, p.y, p.z, (clock * 1.6 + t.0).sin() * 0.55]); tokens += 1; } } put(129, &[tokens as f64]);
         self.tiles_out.clear(); if peak {
@@ -164,7 +179,7 @@ impl Game {
         self.lamps.sort_by(|a, b| a.0.total_cmp(&b.0)); for i in 0..LAMPS { let l = self.lamps.get(i).map_or((v(0.0, -999.0, 0.0), 0.0), |l| (l.1, l.2)); put(300 + i * 4, &[l.0.x, l.0.y, l.0.z, l.1]); }
         // rails and boost pads
         let mut n = 0; for r in self.world.rails.iter() { let k = (r.id % RAIL_SLOTS) as usize; if self.rail_sent[k] == r.id && r.s < es + 330.0 && r.s + r.l > es - 6.0 && n < 12 { let p = r.a - eye; put(345 + n * 5, &[k as f64, p.x, p.y, p.z, self.rail_n[k] as f64]); n += 1; } } put(344, &[n as f64]);
-        self.fx.write(eye, &mut self.dust); self.fx.write_trail(eye, &mut self.trail); let r = &self.rider; pose(&self.seen, clock, view::Way { family: r.family, style: r.style, layback: r.layback, tweak: r.tweak, pedal: r.slash, wing: r.wing }, &mut self.bones);
+        self.fx.write(eye, &mut self.dust); self.fx.write_trail(eye, &mut self.trail); let r = &self.rider; pose(&self.seen, clock, view::Way { family: r.family, style: r.style, layback: r.layback, tweak: r.tweak, pedal: r.slash, wing: r.wing, sit: self.lift.riding }, &mut self.bones);
         // where the head ended up, for the view through the rider's eyes; and whether to leave it out of the picture
         { let b = &self.bones[16..23]; let hq = Q { v: v(b[0] as f64, b[1] as f64, b[2] as f64), w: b[3] as f64 }; let head = (hq.rot(v(6.0, 0.0, 162.0)) + v(b[4] as f64, b[5] as f64, b[6] as f64)) * 0.01; let off = at + eye + q.rot(head) - self.seen.s.p; if off.len() < 2.6 { self.rig.head = self.rig.head.lerp(off, (self.cloth_dt * 14.0).min(1.0)); } put(132, &[self.rig.pov]); }
         // the other riders: where, which way, their shadow and how they are standing
@@ -175,7 +190,7 @@ impl Game {
             let pts = view::wings(&self.bones).map(|p| at + q.rot(p * 0.01));
             for t in pts.chunks(3) { let m = (t[1] - t[0]).cross(t[2] - t[0]).unit(); for (p, uv) in t.iter().zip([(0.5, 0.5), (0.9, 0.5), (0.5, 0.05)]) { self.cloth_out.extend([p.x as f32, p.y as f32, p.z as f32, m.x as f32, m.y as f32, m.z as f32, uv.0, uv.1]); } }
         }
-        put(440, &[self.rider.wing as u8 as f64]);
+        put(440, &[if self.lift.riding { 2.0 } else { self.rider.wing as u8 as f64 }, self.lift.riding as u8 as f64, if self.lift.riding { self.lift.len - self.lift.d } else { 0.0 }]);
         let first = self.world.pads.iter().position(|p| p.s > s - 14.0).unwrap_or(0); let some: Vec<Pad> = self.world.pads.iter().skip(first).take(6).filter(|p| p.s < s + 330.0).copied().collect(); let key = (some.first().map_or(0, |p| p.s as i64), some.len()); let mut fresh = 0.0;
         if key != self.pads_key { self.pads_key = key; fresh = 1.0; self.pads.clear(); self.pads_at = some.first().map_or(V3::default(), |p| self.world.spot(p.s, p.d, 0.0)); for p in &some { let at = |i: i32, j: i32| { let q = self.world.spot(p.s + i as f64 * 0.6, p.d + (j - 2) as f64 * 0.8, 0.05) - self.pads_at; [q.x as f32, q.y as f32, q.z as f32, j as f32 / 4.0, i as f32 / 10.0] }; for i in 0..10 { for j in 0..4 { for (a, b) in [(0, 0), (0, 1), (1, 0), (1, 0), (0, 1), (1, 1)] { self.pads.extend(at(i + a, j + b)); } } } } }
         let p = self.pads_at - eye; put(410, &[p.x, p.y, p.z, (self.pads.len() / 5) as f64, fresh]); let sizes = [self.inst.len() / 8, self.dust.len() / 5, self.trail.len() / 4, self.halos.len() / 8, self.events.len() / 4]; put(416, &sizes.map(|x| x as f64)); put(421, &[self.tiles_out.len() as f64 / 6.0, self.line_n as f64, self.line_sent as f64, self.cloth_out.len() as f64 / 8.0, self.drift.ground_new.len().min(15) as f64, self.drift.map_new.len().min(15) as f64, self.hidden.0 as f64, self.hidden.1 as f64, self.tiles.missing as f64]); self.line_sent = self.line_n;
@@ -229,6 +244,7 @@ fn mode(m: u32) -> Mode { match m { 1 => Mode::Endless, 2 => Mode::Jam, 3 => Mod
 #[no_mangle] pub extern "C" fn weather(kind: u32) { game().world.weather = kind as u8 }
 /// Line this many other riders up beside you. Call it after starting a run
 #[no_mangle] pub extern "C" fn race(n: u32) { let g = game(); g.rivals = rivals::Rivals::line_up(&g.world, n as usize) }
+#[no_mangle] pub extern "C" fn chairlift() { game().chairlift() }
 /// Turn the hidden-land test off, to see what it saves
 #[no_mangle] pub extern "C" fn cull(on: u32) { game().horizon.on = on > 0 }
 /// Where on this mountain the slope lets go, in metres from the top. Below 0 for never

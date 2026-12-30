@@ -50,4 +50,4 @@ export const points = (xp, tunes) => Math.floor(xp / 500) - Object.values(tunes)
 export const statsOf = (ride, tune = [], style = 0) => ride.stats.map((s, i) => s + (tune[i] ?? 0) * STEP + STYLES[style].add[i]);
 export const skillBits = level => SKILLS.reduce((a, s, i) => a | (level >= s.level) << i, 0);
 /** what draw.js needs to know to show it */
-export const shown = ride => ({ mesh: ride.mesh, extra: ride.extra, held: ride.held, split: ride.split, bound: ride.bound !== false, shape: ride.shape ?? [1, 1, 0, 0], ink: ride.ink, tint: new Float32Array(lin(ride.tint ?? '#ffffff')) });
+export const shown = ride => ({ fam: ride.fam, mesh: ride.mesh, extra: ride.extra, held: ride.held, split: ride.split, bound: ride.bound !== false, shape: ride.shape ?? [1, 1, 0, 0], ink: ride.ink, tint: new Float32Array(lin(ride.tint ?? '#ffffff')) });
