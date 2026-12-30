@@ -1,5 +1,5 @@
 // Twenty-five missions in five chapters: fifteen around the resort, then ten on the Grand Mountain. Each has one goal you must reach and two extras; every goal is worth a star, and stars unlock gear.
-import { O } from './engine.js';
+import { O } from './engine.js?v=f1db97c1';
 export const RUN = 0, ENDLESS = 1, JAM = 2, FREE = 3, PEAK = 4, BIG = 5;
 const GRABS = ['', 'Indy', 'Melon', 'Nose grab', 'Tail grab'], GRINDS = ['', '50-50', 'Boardslide', 'Nose press', 'Tail press'], num = n => Math.round(n).toLocaleString('en-US');
 // The engine sends each trick as one number

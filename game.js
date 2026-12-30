@@ -1,13 +1,13 @@
 // The page around the mountain: menus, missions, gear, keys and touch, the score, and keeping it smooth. The riding happens in the Rust engine, the drawing in draw.js.
-import { clamp } from './gl.js';
-import { loadEngine, O } from './engine.js';
-import { renderer } from './draw.js';
-import { sound } from './sound.js';
-import { music, SONGS } from './music.js';
-import { ghosts } from './ghost.js';
-import { GEAR, key, plain, look, BOARDS } from './gear.js';
-import { RIDES, STATS, STYLES, SKILLS, COST, need, levelOf, earned, points, statsOf, skillBits, shown as rideLook } from './rides.js';
-import { RUN, ENDLESS, JAM, FREE, PEAK, BIG, CHAPTERS, MISSIONS, watch, isOpen, total, trick, trickName, mountainName, today } from './campaign.js';
+import { clamp } from './gl.js?v=f1db97c1';
+import { loadEngine, O } from './engine.js?v=f1db97c1';
+import { renderer } from './draw.js?v=f1db97c1';
+import { sound } from './sound.js?v=f1db97c1';
+import { music, SONGS } from './music.js?v=f1db97c1';
+import { ghosts } from './ghost.js?v=f1db97c1';
+import { GEAR, key, plain, look, BOARDS } from './gear.js?v=f1db97c1';
+import { RIDES, STATS, STYLES, SKILLS, COST, need, levelOf, earned, points, statsOf, skillBits, shown as rideLook } from './rides.js?v=f1db97c1';
+import { RUN, ENDLESS, JAM, FREE, PEAK, BIG, CHAPTERS, MISSIONS, watch, isOpen, total, trick, trickName, mountainName, today } from './campaign.js?v=f1db97c1';
 const $ = s => document.querySelector(s), root = document.documentElement, canvas = $('#gl'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches;
 const NAMES = ['Outpost', 'Redactor', 'Augur', 'Ironkeep', 'Loft Lab', 'The Office', 'Snowboard Club', 'Hacking Club'], END = 2840, UI = { menu: 0, playing: 1, paused: 2, finished: 3, photo: 4 };
 const EV = { trick: 1, land: 2, crash: 3, air: 4, rail: 5, bolt: 6, sticker: 7, pad: 8, close: 9, snowman: 10, done: 11, caught: 12, time: 13, pop: 14, drop: 15, crack: 16, safe: 17, airbag: 18, jump: 19, lost: 20, carve: 21, skill: 22 };
