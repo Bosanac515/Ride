@@ -1,15 +1,15 @@
 // The page around the mountain: menus, missions, gear, keys and touch, the score, and keeping it smooth. The riding happens in the Rust engine, the drawing in draw.js.
-import { clamp } from './gl.js?v=e8403115';
-import { loadEngine, O } from './engine.js?v=e8403115';
-import { renderer } from './draw.js?v=e8403115';
-import { sound } from './sound.js?v=e8403115';
-import { music, SONGS } from './music.js?v=e8403115';
-import { ghosts } from './ghost.js?v=e8403115';
-import { shopfront } from './shop.js?v=e8403115';
-import { school as schoolOf, AFTER } from './lesson.js?v=e8403115';
-import { GEAR, key, plain, look } from './gear.js?v=e8403115';
-import { RIDES, STYLES, SKILLS, EMOTES, need, levelOf, earned, statsOf, skillBits, shown as rideLook } from './rides.js?v=e8403115';
-import { RUN, ENDLESS, JAM, FREE, PEAK, BIG, CHAPTERS, MISSIONS, watch, isOpen, total, trick, trickName, mountainName, today } from './campaign.js?v=e8403115';
+import { clamp } from './gl.js?v=4194bafb';
+import { loadEngine, O } from './engine.js?v=4194bafb';
+import { renderer } from './draw.js?v=4194bafb';
+import { sound } from './sound.js?v=4194bafb';
+import { music, SONGS } from './music.js?v=4194bafb';
+import { ghosts } from './ghost.js?v=4194bafb';
+import { shopfront } from './shop.js?v=4194bafb';
+import { school as schoolOf, AFTER } from './lesson.js?v=4194bafb';
+import { GEAR, key, plain, look } from './gear.js?v=4194bafb';
+import { RIDES, STYLES, SKILLS, EMOTES, need, levelOf, earned, statsOf, skillBits, shown as rideLook } from './rides.js?v=4194bafb';
+import { RUN, ENDLESS, JAM, FREE, PEAK, BIG, CHAPTERS, MISSIONS, watch, isOpen, total, trick, trickName, mountainName, today } from './campaign.js?v=4194bafb';
 const $ = s => document.querySelector(s), root = document.documentElement, canvas = $('#gl'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches;
 const NAMES = ['Outpost', 'Redactor', 'Augur', 'Ironkeep', 'Loft Lab', 'The Office', 'Snowboard Club', 'Hacking Club'], END = 2840, UI = { menu: 0, playing: 1, paused: 2, finished: 3, photo: 4, shop: 5 };
 const EV = { trick: 1, show: 23, land: 2, crash: 3, air: 4, rail: 5, bolt: 6, sticker: 7, pad: 8, close: 9, snowman: 10, done: 11, caught: 12, time: 13, pop: 14, drop: 15, crack: 16, safe: 17, airbag: 18, jump: 19, lost: 20, carve: 21, skill: 22, shove: 24, downed: 25, hit: 26, out: 27, miss: 28, bump: 29, step: 30, buckle: 31, spray: 32, rack: 33, arrive: 34 };
@@ -99,7 +99,7 @@ async function load() {
   function sideOf(r) { if (r.id === 'campaign') return `${total(stars)} of ${MISSIONS.length * 3} ★`; if (r.id === 'lift') return ''; if (r.id === 'race') { const b = store.get(['ride-place', 'ride-place-ko', 'ride-downs'][heat]); return !b ? '' : heat === 2 ? `Best: ${b} down` : `Best: ${ordinal(b)}`; } const v = best(r.mode); return v ? r.mode === ENDLESS || r.mode === FREE ? `${num(v)} m` : num(v) : ''; }
   let chapter = 0, spin = 0;
   function turn(to, scenic = true) {                   // home, missions or gear
-    const from = page; page = to; if (shop.open && to !== 'gear') shop.leave(); root.dataset.page = to; $('#title').textContent = { home: 'Drop in.', missions: 'Campaign', gear: 'The Board Room' }[to]; $('#tabs').hidden = to !== 'missions'; $('#gear').hidden = to !== 'gear'; $('#modes').hidden = to === 'gear'; $('#result').hidden = true; $('#again').hidden = $('#snap').hidden = true; $('#gearup').hidden = $('#learn').hidden = to !== 'home'; $('#learn').textContent = store.get('ride-schooled') ? 'How to ride' : 'First time? Learn to ride'; $('#learn').className = store.get('ride-schooled') ? '' : 'new'; $('#other').hidden = to === 'home'; $('#other').textContent = 'Back'; $('#play').hidden = false; say('');
+    const from = page; page = to; if (shop.open && to !== 'gear') shop.leave(); root.dataset.page = to; $('#title').textContent = { home: 'Drop in.', missions: 'Campaign', gear: 'The Board Room' }[to]; $('#tabs').hidden = to !== 'missions'; $('#gear').hidden = to !== 'gear'; $('#modes').hidden = to === 'gear'; $('#result').hidden = true; $('#again').hidden = $('#snap').hidden = true; $('#gearup').hidden = $('#learn').hidden = to !== 'home'; { const seasoned = store.get('ride-schooled') || xp > 600; $('#learn').textContent = seasoned ? 'How to ride' : 'First time? Learn to ride'; $('#learn').className = seasoned ? '' : 'new'; } $('#other').hidden = to === 'home'; $('#other').textContent = 'Back'; $('#play').hidden = false; say('');
     $('#xp').hidden = to === 'missions'; skyRow(); heatRow(); levelLine(); if (to === 'home') { mission = null; rows.set(RUNS.map(r => ({ ...r, ...r.id === 'race' && { text: RACES[heat].text }, side: sideOf(r) })), run, i => { run = i; store.set('ride-pick', RUNS[i].id); home(); scene(); }); home(); if (from !== 'home' && scenic) scene(); }
     else if (to === 'missions') { chapter = MISSIONS[mission?.id ?? next()].chapter; mission ??= MISSIONS[next()]; tabs(); if (scenic) scene(); } else { $('#peak').hidden = true; $('#play').textContent = 'Done'; $('#other').hidden = true; root.dataset.shop = 'walk'; const id = ++picking; cut(() => { if (id !== picking) return; engine.weather(0); engine.hour(-1); engine.famous(-1); mountain(RUN, 1); dress(); shop.enter(); }); }
   }
@@ -190,8 +190,8 @@ async function load() {
       else if (kind === EV.sticker) { ears.play('sticker'); pop(`${NAMES[a]} sticker`, `+500  ${b} of 8`); } else if (kind === EV.close) { track.close++; ears.play('close'); if (clock > popup) pop('Close one', '+40', false, .8); } else if (kind === EV.snowman) { ears.play('snowman'); pop('Snowman down', '+150', false, 1.2); }
       else if (kind === EV.drop) { track.drops++; sent = true; if (a > 9) { ears.play('drop'); pop(`${Math.round(a)} m drop`, `+${num(b)}`, false, 1.5); } } else if (kind === EV.jump) { popup = 0; $('#trick').className = ''; ears.play('jump'); } else if (kind === EV.crack) { ears.play('crack'); pop('It let go', 'Point it straight down, or get out to the side', true, 3); }
       else if (kind === EV.safe) { track.safe = 1; ears.play('best'); pop(b ? 'Out to the side' : 'Outran it', '+1,000'); } else if (kind === EV.airbag) { ears.play('airbag'); pop('Airbag', 'That was your only one', true, 2.6); }
-      else if (kind === EV.carve) { ears.play('pop'); if (clock > popup) pop('Deep carve', `+${num(b)}`, false, 1); }
-      else if (kind === EV.skill) { ears.play(a === 0 ? 'soft' : 'close', 6); pop(a === 1 ? `Butter ${Math.round(c)}` : a === 5 ? `Wingsuit glide ${Math.round(c)} m` : SKILLS[a].name, `+${num(b)}`, false, 1.1); if (a === 5) store.set('ride-winged', 1); }
+      else if (kind === EV.carve) { ears.play('carve'); if (clock > popup) pop('Deep carve', `+${num(b)}`, false, 1); }
+      else if (kind === EV.skill) { ears.play(a === 0 ? 'slash' : 'close'); pop(a === 1 ? `Butter ${Math.round(c)}` : a === 5 ? `Wingsuit glide ${Math.round(c)} m` : SKILLS[a].name, `+${num(b)}`, false, 1.1); if (a === 5) store.set('ride-winged', 1); }
       else if (kind === EV.show) { ears.play('close'); pop('Show-off', `+${num(b)}`, false, 1); }
       else if (kind === EV.lost) { $('#fade').animate?.([{ opacity: 1 }, { opacity: 0 }], 700); pop('Wrong side of the mountain', 'The helicopter brought you back', true, 2.6); } else if (kind === EV.caught) { over = clock + 1.9; ears.play('caught'); pop('Buried', '', true, 1.8); } else if (kind === EV.time) { over = clock + 1.6; ears.play('beep'); pop('Time', '', true, 1.5); } else if (kind === EV.done) { track.home = 1; over = clock + (mode === PEAK ? 1.6 : .5); if (mode === PEAK) pop('Down', `${num(out[O.drop])} m`); }
     }
@@ -225,18 +225,18 @@ async function load() {
     const least = beat < 10 ? .75 : .55; if (richer(load)) return; if (load > .88) { if (view.scale > least) { const to = Math.max(least, view.scale * clamp(Math.sqrt(.72 / load), .8, .97)); if (fine < 0) cap = Math.max(.6, view.scale * .97); view.scale = to; fine = 0; } else if (!view.lite && ++tired > 2) view.simpler(); } else { tired = 0; if (load < .62 && view.scale < cap) { if (++fine >= 3) { view.scale = Math.min(cap, view.scale * 1.05); fine = -4; } } else if (fine < 0) fine++; }
   }
 
-  const HANDS = { x: 0, y: 0, jump: 0, grab: 0, skill: 0 };
+  let indoors = false; const HANDS = { x: 0, y: 0, jump: 0, grab: 0, skill: 0 };
   function picture(dt) { const review = ui === 'finished' && mode === PEAK; view.draw(out, { calm, playing: ui === 'playing', dt, review, ghost: ui === 'playing' ? ghost.at(out) : null }); }
   function frame(now) {
     requestAnimationFrame(frame); const gap = now - prev; if (gap <= 0) return; prev = now; if (ui === 'paused') return; pace(gap); const dt = Math.min(gap / 1000, .05); clock += dt; if (innerWidth !== W || innerHeight !== H) size(); const still = ui === 'photo', gear = ui === 'menu' && shop.open; if (still) engine.photo(orbit.turn, orbit.tilt, orbit.far, 0);
     if (work === 1) { if (view.upload()) { engine.taken(); work = 0; } } else { work = engine.work(Math.round(clamp(dt * 60, .5, 3) * (mode === PEAK ? 40 : 26))); if (work !== 1) view.rails(); }                                                          // the mountain ahead, a little at a time
-    const k = keys(); engine.look_back(ui === 'playing' && k.back ? 1 : 0); if (still) { orbit.turn += k.x * dt * 1.6; orbit.tilt = clamp(orbit.tilt + k.y * dt, -.1, 1.4); } out = engine.frame(still ? 0 : wheel.open ? dt * .3 : dt, ui === 'playing' ? k : HANDS, W / H, still ? 4 : gear ? 5 : UI[ui], calm, view.detail); if (gear) shop.step(out); news(); if (ui === 'playing') ghost.note(out); picture(dt); if (gear) shop.paint(2);
-    if (ui === 'playing') { lesson.step(wheel.open ? dt * .3 : dt, out, k); ears.ride({ speed: out[O.speed], slide: out[O.slide], ground: out[O.state] === 0, rail: out[O.state] === 1, near: out[O.near], soft: mode === PEAK ? Math.min(1, out[O.sink] * 3) : 0, blades: mode === PEAK ? Math.max(out[O.state] === 5 ? 1 : 0, 1 - out[O.time] / 9, 1 - out[O.away] / 260) : 0 }); if ((hud += dt) > .08) { hud = 0; board(); } if (over && clock > over) { over = 0; finish(); } } else if (ui === 'menu' && !gear && out[O.state] === 4 && clock > again) { again = clock + 2; cut(fresh); }
+    const k = keys(); engine.look_back(ui === 'playing' && k.back ? 1 : 0); if (still) { orbit.turn += k.x * dt * 1.6; orbit.tilt = clamp(orbit.tilt + k.y * dt, -.1, 1.4); } out = engine.frame(still ? 0 : wheel.open ? dt * .3 : dt, ui === 'playing' ? k : HANDS, W / H, still ? 4 : gear ? 5 : UI[ui], calm, view.detail); if (gear) shop.step(out); if (gear !== indoors) ears.room(indoors = gear); news(); if (ui === 'playing') ghost.note(out); picture(dt); if (gear) shop.paint(2);
+    if (ui === 'playing') { lesson.step(wheel.open ? dt * .3 : dt, out, k); ears.ride({ speed: out[O.speed], slide: out[O.slide], edge: out[O.edge], storm: out[O.storm], crowd: out[O.crowd], lift: out[O.lift] > 0, wing: out[O.wing] === 1, high: out[O.high], ground: out[O.state] === 0, rail: out[O.state] === 1, near: out[O.near], soft: mode === PEAK ? Math.min(1, out[O.sink] * 3) : 0, blades: mode === PEAK ? Math.max(out[O.state] === 5 ? 1 : 0, 1 - out[O.time] / 9, 1 - out[O.away] / 260) : 0 }); if ((hud += dt) > .08) { hud = 0; board(); } if (over && clock > over) { over = 0; finish(); } } else if (ui === 'menu' && !gear && out[O.state] === 4 && clock > again) { again = clock + 2; cut(fresh); }
     if (popup && clock > popup) { $('#trick').classList.remove('on'); popup = 0; }
   }
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); show(''); $('.go').hidden = $('#modes').hidden = true; say('Your browser stopped the 3D. Reload the page to ride again.'); });
   size(); dress(); quick = true; menu(); fresh(); quick = false; $('#play').disabled = false; prev = performance.now(); requestAnimationFrame(frame); view.loadHouse();                                   // the house waits at the finish line; the run works without it
   const skip = n => { for (let i = 0; i < n; i++) { if (mode === PEAK) { for (let j = 0; j < 4 && engine.work(80) === 1; j++) { view.upload(); engine.taken(); } } else { while (engine.work(400) === 1) { while (!view.upload()); engine.taken(); } while (view.rails()); } out = engine.frame(1 / 60, keys(), W / H, UI[ui], calm, 1); clock += 1 / 60; news(); if (ui === 'playing') { ghost.note(out); lesson.step(1 / 60, out, keys()); } } view.whole(); board(); };              // for tests and pictures: ride ahead without drawing
-  self.ride = { engine, view, ghost, skip, mountain, get out() { return out; }, begin, show, held, stars, on, dress, turn, rows, finish, orbit, shop, lesson, learn, get mission() { return mission; }, set mission(m) { mission = MISSIONS[m]; }, get mode() { return mode; }, get got() { return got; }, set peak(p) { peak = p; }, pick: m => { run = RUNS.findIndex(r => r.mode === m); turn('home', false); fresh(); }, get load() { return { beat, late, spent: view.spent, scale: view.scale }; } };
+  self.ride = { engine, view, ghost, skip, mountain, get out() { return out; }, begin, show, held, stars, on, dress, turn, rows, finish, orbit, shop, lesson, learn, ears, get mission() { return mission; }, set mission(m) { mission = MISSIONS[m]; }, get mode() { return mode; }, get got() { return got; }, set peak(p) { peak = p; }, pick: m => { run = RUNS.findIndex(r => r.mode === m); turn('home', false); fresh(); }, get load() { return { beat, late, spent: view.spent, scale: view.scale }; } };
 }
 load().catch(e => { console.error(e); $('.go').hidden = $('#modes').hidden = true; say('The mountain didn’t load. Reload the page to try again.'); });

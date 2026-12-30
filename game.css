@@ -96,3 +96,9 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .go #learn.new{background:#ffd58c;color:#14161b}.go #learn.new:hover{background:#ffe3b0}.playing #learn,.paused #learn,.finished #learn{display:none}
 @media (max-aspect-ratio:1/1){#lesson{left:50%;transform:translateX(-50%);padding:12px 15px 10px}#lesson b{font-size:22px}#lesson p{font-size:16px}[data-lesson].playing #trick{top:44%}}
 @media (max-height:620px) and (min-aspect-ratio:1/1){#lesson{width:min(330px,40vw);top:calc(max(8px,env(safe-area-inset-top)) + 8px);padding:10px 13px 8px;gap:3px}#lesson b{font-size:19px}#lesson p{font-size:14px;line-height:1.4}kbd{font-size:13px;padding:1px 6px 2px}#facts .tip dd{font-size:14px}#facts .tip{grid-column:span 2}}
+.menu:not([data-page=gear]) #menu{display:flex;flex-direction:column;align-items:flex-start}.menu:not([data-page=gear]) #menu>*{flex:none}.menu:not([data-page=gear]) #modes{flex:0 1 auto;min-height:92px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#ffffff40 transparent}
+.menu[data-page=gear] #menu,.menu[data-page=gear] #gear{grid-template-columns:minmax(0,1fr)}
+@media (max-width:420px){.menu #weather button,.menu #heat button{padding:7px 10px}.menu #weather span{display:none}.menu .go{gap:8px}.menu .go button:not(#play){padding:14px 13px}.menu #play{padding:16px 22px}}
+@media (max-height:1180px){.menu .keys{display:none!important}}
+@media (max-aspect-ratio:1/1){html:not([data-page=gear]) #menu::before{left:-40px;right:-100vw}}
+@media (max-aspect-ratio:1/1) and (max-height:760px){.menu[data-page=gear] #menu{height:66dvh}#pick .label:has(.stats) .free{display:none}#pick .label{gap:3px}.stats button{min-height:24px}}
