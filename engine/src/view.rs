@@ -97,9 +97,15 @@ fn clear(p: V3, a: V3, b: V3, r: f64, fallback: V3) -> V3 {
 pub const BONES: usize = 16;
 /// How the body is standing: on what, in which style, and what it is playing at
 #[derive(Clone, Copy, Default)]
-pub struct Way { pub family: u8, pub style: u8, pub layback: f64, pub tweak: f64, pub pedal: f64, pub wing: bool, pub sit: bool, pub emote: u8, pub emote_t: f64 }
+pub struct Way { pub family: u8, pub style: u8, pub layback: f64, pub tweak: f64, pub pedal: f64, pub wing: bool, pub sit: bool, pub emote: u8, pub emote_t: f64, pub push: f64, pub push_t: f64 }
 /// What the upper body does for an emote: where each hand goes (standing, chest towards +x, left hand at +y), and how the chest turns, bows, tips and bounces
 #[derive(Clone, Copy, Default)] struct Act { l: Option<V3>, r: Option<V3>, turn: f64, bow: f64, tip: f64, hop: f64, nod: f64, w: f64 }
+/// A shove to one side. `side`: plus is to the rider's right. `front`: 1 when the chest faces down the hill, 0 when it faces the right side of the trail
+fn shove(side: f64, t: f64, front: bool, sw: f64) -> Act {
+    if side == 0.0 { return Act::default(); } let back = ease(-0.18, -0.02, t) * (1.0 - ease(0.03, 0.12, t)); let out = ease(0.03, 0.14, t) * (1.0 - ease(0.28, 0.5, t)); let w = back.max(out); let far = (out - back * 0.45) / w.max(1e-3);
+    if front { let y = -side; let one = v(20.0, y * (24.0 + 44.0 * far), 126.0); let two = v(26.0, y * (4.0 + 36.0 * far), 118.0); let (l, r) = if y > 0.0 { (one, two) } else { (two, one) }; return Act { l: Some(l), r: Some(r), turn: y * 0.55 * far, tip: -y * 0.22 * far, w, ..Default::default() }; }
+    if side * sw > 0.0 { let x = 24.0 + 40.0 * far; Act { l: Some(v(x, 15.0, 126.0)), r: Some(v(x, -15.0, 126.0)), bow: 0.30 * far, w, ..Default::default() } } else { let x = -(12.0 + 48.0 * far); Act { l: Some(v(x, 22.0, 126.0)), r: Some(v(8.0, -26.0, 116.0)), bow: -0.20 * far, turn: 0.75 * far, w, ..Default::default() } }
+}
 fn act(id: u8, t: f64, look: f64) -> Act {
     if id == 0 { return Act::default(); } let long = crate::rider::EMOTES[id as usize % 9]; let w = ease(0.0, 0.22, t) * (1.0 - ease(long - 0.32, long, t)); let beat = |f: f64| (t * f).sin();
     let a = match id {
@@ -160,7 +166,7 @@ fn facing(s: &Seen, t: f64, way: Way, out: &mut [f32]) {
     }
     // skis tip each about its own middle, side by side on the snow, so the inside leg folds and the outside one reaches. Boots stay flat on whatever they are clipped to
     let clipped = matches!(fam, SKIS | MONO | SKWAL); if clipped { let slide = if fam == SKIS { (v(tip.cos(), 0.0, -tip.sin()) - v(1.0, 0.0, 0.0)) * 13.0 } else { V3::default() }; set(out, 15, Q::default(), V3::default(), slide); for (k, f) in feet.iter_mut().enumerate() { let to = turn.rot(*f) + slide * if k == 0 { -1.0 } else { 1.0 }; *f = turn.conj().rot(low + stay.conj().rot(to - low)); } }
-    let show = if fam <= SKWAL { act(way.emote, way.emote_t, 1.0) } else { act(if way.emote == 7 { 0 } else { way.emote }, way.emote_t, 1.0) }; pel.z += show.hop * show.w; lean += show.bow * show.w * 0.8; head_up += show.nod * show.w - show.bow * show.w * 0.3; if fam == SKIS || fam == MONO || fam == SKWAL { hands[0].z += (t * 1.9).sin() * 0.8; }
+    let show = if way.push != 0.0 { shove(way.push, way.push_t, true, 1.0) } else if fam <= SKWAL { act(way.emote, way.emote_t, 1.0) } else { act(if way.emote == 7 { 0 } else { way.emote }, way.emote_t, 1.0) }; pel.z += show.hop * show.w; lean += show.bow * show.w * 0.8; head_up += show.nod * show.w - show.bow * show.w * 0.3; if fam == SKIS || fam == MONO || fam == SKWAL { hands[0].z += (t * 1.9).sin() * 0.8; }
     if way.tweak > 0.0 { pel.x += way.tweak * 9.0; for f in &mut feet { f.x -= way.tweak * 12.0; f.z += way.tweak * 16.0; } }
     let p = pel; let rp = qa(Y, lean.min(1.42)); let wa = p + rp.rot(WAIST - PEL); let twist = if fam == AIRBOARD { 0.0 } else { -s.twist * 0.28 };
     let rc = rp * qa(Z, twist + show.turn * show.w) * qa(X, wob + show.tip * show.w) * qa(Y, if fam == AIRBOARD { -0.08 } else { 0.05 + c * 0.14 + g * 0.2 }); let body = |j: V3| wa + rc.rot(j - WAIST);
@@ -188,7 +194,7 @@ fn sideways(s: &Seen, t: f64, way: Way, out: &mut [f32]) {                // air
     let lay = way.layback; let (up_, bent, arms) = match way.style { 1 => (3.0, -0.06, 6.0), 2 => (-6.0, 0.14, -7.0), 3 => (-2.0, -0.07, 3.0), _ => (0.0, 0.0, 0.0) };
     // on edge, the board tips far over but the body does not follow all the way: hips and chest stay over the snow
     let on = (1.0 - s.air) * (1.0 - s.rail) * (1.0 - s.down); let local = s.s.q.conj().rot(s.s.n); let tip = local.x.atan2(local.z.max(0.2)).clamp(-1.3, 1.3) * on; let carve = ease(0.35, 1.05, tip.abs()); let stay = qa(Y, tip * (0.42 + 0.16 * lay));
-    let show = act(way.emote, way.emote_t, look);
+    let show = if way.push != 0.0 { shove(way.push, way.push_t, false, look) } else { act(way.emote, way.emote_t, look) };
     let ankle = v(-3.5, 0.0, 13.0); let lean = |p: V3| ankle + stay.rot(p - ankle);
     let p = lean(v(-9.0 - c * 11.0 - g * 4.0 + e * 5.0 - lay * 6.0, look * (c * 5.0 - if way.style == 3 { 5.0 } else { 0.0 }) + way.tweak * 8.0, (86.5 + up_ + show.hop * show.w + (t * 1.9).sin() * 0.5 - c * 29.0 - g * 6.0 - carve * 6.0 - lay * 10.0 + s.legs * 100.0).clamp(48.0, 94.0)));
     let rp = stay * qa(Z, look * 0.24) * qa(Y, (0.10 + bent + c * 0.42 + g * 0.22 - s.legs * 0.5 - lay * 0.3).clamp(-0.1, 0.72)); let wa = p + rp.rot(WAIST - PEL);

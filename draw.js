@@ -149,7 +149,7 @@ export async function renderer(canvas, engine, { touch = false } = {}) {
   // the other riders in a race. `rivalDress`: what each of them wears and rides
   let rivalDress = []; const FOE = 152;
   function others(out, V, shade) {
-    if (!out[133]) return; const all = engine.view('foes', FOE * 3); rivalDress.forEach((d, i) => { const q = all.subarray(i * FOE, (i + 1) * FOE); if (!q[3]) return; figure(out, shade ? q.subarray(8, 24) : V, shade, { at: q.subarray(0, 3), turn: q.subarray(4, 8), bones: q.subarray(24, FOE), dress: d }); });
+    if (!out[133]) return; const all = engine.view('foes', FOE * 5); rivalDress.forEach((d, i) => { const q = all.subarray(i * FOE, (i + 1) * FOE); if (!q[3]) return; figure(out, shade ? q.subarray(8, 24) : V, shade, { at: q.subarray(0, 3), turn: q.subarray(4, 8), bones: q.subarray(24, FOE), dress: d }); });
   }
 
   // -------------------------------------------------------------- the sky. Clouds and northern lights are painted on a dome, a slice per frame

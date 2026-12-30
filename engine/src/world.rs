@@ -49,7 +49,7 @@ impl Rail {
 
 const LAT_N: usize = 4096;
 pub struct World {
-    pub peak: Peak, pub mode: Mode, seed: u32, lat: Vec<f64>, rng: Rng,
+    pub peak: Peak, pub mode: Mode, pub seed: u32, lat: Vec<f64>, rng: Rng,
     rows: Vec<Row>, made: i64,                                   // rows made so far, one per metre
     pub kickers: VecDeque<Kicker>, pub rails: VecDeque<Rail>, pub bolts: VecDeque<Bolt>, pub pads: VecDeque<Pad>, pub stickers: Vec<(f64, V3)>,
     pub decor: VecDeque<Prop>, pub lifts: VecDeque<Lift>, pub slalom: VecDeque<(f64, f64, f64)>, // decor: things placed by hand. slalom: stretches of trees on the trail (from, to, how wild)
@@ -116,6 +116,10 @@ impl World {
     }
     pub fn normal(&self, x: f64, z: f64) -> V3 { let e = 0.45; v(self.height(x - e, z) - self.height(x + e, z), 2.0 * e, self.height(x, z - e) - self.height(x, z + e)).unit() }
     pub fn spot(&self, s: f64, d: f64, up: f64) -> V3 { let x = self.course(s) + d; v(x, self.height(x, -s) + up, -s) }
+    /// A line across the trail that misses whatever stands in the way of `d` over the next `long` metres
+    pub fn clear_of(&self, s: f64, mut d: f64, long: f64) -> f64 {
+        let i = ((s - START) / LONG).floor() as i64; for q in i..=i + 1 { let k = q.rem_euclid(SLABS as i64) as usize; if self.slab_of[k] != q { continue; } for t in self.slab_props[k].iter() { if t.r <= 0.0 { continue; } let ts = -t.p.z; if ts > s && ts < s + long { let td = t.p.x - self.course(ts); if (td - d).abs() < t.r + 1.4 { d = td + if d > td { 1.0 } else { -1.0 } * (t.r + 1.9); } } } } d
+    }
     pub fn slalom_line(&self, s: f64) -> Option<f64> { self.slalom.iter().find(|t| s > t.0 - 12.0 && s < t.1 + 6.0).map(|t| line(s, t.2)) }
     pub fn cliff_near(&self, s: f64) -> Option<(f64, f64)> { self.cliffs.iter().copied().find(|c| s > c.0 - 6.0 && s < c.0 + 8.0) }
     pub fn kickers_near(&self, s: f64) -> impl Iterator<Item = &Kicker> { let b = ((s / BIN).floor() as i64 & 127) as usize; self.bins[b].iter().take_while(|&&i| i != 255).map(move |&i| &self.kick_ring[i as usize]) }

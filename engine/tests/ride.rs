@@ -2,9 +2,9 @@
 use ride::{bot, math, peak, rider::*, world::*, Game, STEP};
 
 fn mph(v: f64) -> i64 { (v * 2.237).round() as i64 }
-struct Told { t: f64, s: f64, top: f64, score: f64, falls: u32, tricks: u32, n: [u32; 24], done: bool, big: f64 }
+struct Told { t: f64, s: f64, top: f64, score: f64, falls: u32, tricks: u32, n: [u32; 32], done: bool, big: f64 }
 fn go(mode: Mode, seed: u32, max: f64, mut steer: impl FnMut(&World, &Rider) -> Keys) -> Told {
-    let mut g = Game::new(); g.start(mode, seed); let mut n = [0; 24]; let mut last = g.rider.p; let mut t = 0.0; let mut names = vec![];
+    let mut g = Game::new(); g.start(mode, seed); let mut n = [0; 32]; let mut last = g.rider.p; let mut t = 0.0; let mut names = vec![];
     while t < max && !g.over { let keys = steer(&g.world, &g.rider); g.tick(STEP * 1.0001, keys, false); t += STEP; while g.build.work(&mut g.world, -g.rider.p.z, 400) { if g.build.waiting() { g.build.taken(); } }
         let r = &mut g.rider; assert!(r.p.x.is_finite() && r.p.y.is_finite() && r.q.w.is_finite(), "not a number"); assert!((r.p - last).len() < 1.0, "jumped {last:?} -> {:?} {:?} {:?}", r.p, r.state, r.v); last = r.p; let h = g.world.height(last.x, last.z); assert!(last.y > h - 0.06, "under the snow at {}", -last.z);
         for e in r.events.drain(..) { n[e.kind as usize] += 1; if e.kind == ev::TRICK { names.push((e.a as u32, (e.c / 16.0) as u32)); } } }
@@ -27,9 +27,9 @@ fn show(name: &str, o: &Told) { println!("{name:14} {:4.0}s {:6.0}m  avg {:3} to
 }
 
 // ---------------------------------------------------------------- the open mountain, ridden through the same door the page uses
-struct Peaked { t: f64, falls: u32, top: f64, big: f64, score: f64, fresh: f64, home: f64, done: bool, ev: [u32; 24], miss: (usize, usize), hid: f64, slow: f64, mean: f64, drop: f64 }
+struct Peaked { t: f64, falls: u32, top: f64, big: f64, score: f64, fresh: f64, home: f64, done: bool, ev: [u32; 32], miss: (usize, usize), hid: f64, slow: f64, mean: f64, drop: f64 }
 fn heli(seed: u32, max: f64) -> Peaked {
-    let mut g = Game::new(); g.start(Mode::Peak, seed); g.robot = true; let mut t = 0.0; let mut ev = [0; 24]; let mut miss = vec![]; let (mut hid, mut all) = (0u64, 0u64); let mut last = g.rider.p; let mut times = vec![]; let mut home = 0.0;
+    let mut g = Game::new(); g.start(Mode::Peak, seed); g.robot = true; let mut t = 0.0; let mut ev = [0; 32]; let mut miss = vec![]; let (mut hid, mut all) = (0u64, 0u64); let mut last = g.rider.p; let mut times = vec![]; let mut home = 0.0;
     g.frame(1.0 / 60.0, 1.78, 1, false, 1.0); while g.tiles.work(&g.world.peak) > 0 || g.tiles.done.is_some() { g.tiles.taken(); if miss.len() > 100_000 { break; } miss.push(0); if miss.len() % 40 == 0 { g.frame(1.0 / 60.0, 1.78, 1, false, 1.0); } if miss.len() > 1200 { break; } } miss.clear();
     while t < max && !g.over { t += 1.0 / 60.0; let mut left = 90; while left > 0 { let w = g.tiles.work(&g.world.peak); if w == 0 { break; } left -= w; if g.tiles.done.is_some() { g.tiles.taken(); break; } }
         let before = std::time::Instant::now(); g.frame(1.0 / 60.0, 1.78, 1, false, 1.0); times.push(before.elapsed().as_secs_f64() * 1000.0); miss.push(g.tiles.missing); hid += g.hidden.0 as u64; all += g.hidden.1 as u64; let r = &g.rider; assert!(r.p.x.is_finite() && r.p.y.is_finite() && r.q.w.is_finite(), "not a number"); assert!((r.p - last).len() < 2.6, "jumped {:?} -> {:?} {:?} {:?}", last, r.p, r.state, r.v); last = r.p; assert!(r.p.y > g.world.height(r.p.x, r.p.z) - 0.1, "under the snow"); for e in g.happened() { ev[e.0 as usize] += 1; if e.0 == ev::DONE { home = e.1; } } }
@@ -61,7 +61,7 @@ fn pits(p: &peak::Peak) -> Vec<(f64, f64, f64)> {
 #[test] fn a_race_is_a_race() {
     for seed in [1u32, 7, 23, 51] {
         for (name, tuck) in [("steady", false), ("flat out", true)] {
-            let mut g = Game::new(); g.start(Mode::Run, seed); g.rivals = ride::rivals::Rivals::line_up(&g.world, 3); let mut t = 0.0;
+            let mut g = Game::new(); g.start(Mode::Run, seed); g.rivals = ride::rivals::Rivals::line_up(&g.world, 5, ride::rivals::Kind::Race); let mut t = 0.0;
             while t < 300.0 && !g.over { let mut keys = bot::drive(&g.world, &g.rider); if tuck && g.rider.state == State::Ride { keys.y = 1.0; keys.grab = g.rider.flow > 0.3; } g.tick(STEP * 1.0001, keys, false); t += STEP; while g.build.work(&mut g.world, -g.rider.p.z, 400) { if g.build.waiting() { g.build.taken(); } } for f in &g.rivals.foes { assert!(f.r.p.x.is_finite() && f.r.p.y.is_finite()); } g.rider.events.clear(); }
             let mine = g.rivals.mine; for _ in 0..(60.0 / STEP) as usize { let (rv, w, you) = (&mut g.rivals, &g.world, &mut g.rider); rv.step(w, you, STEP); } let r = &g.rivals; let _ = mine; println!("race {seed} {name}: you {:.1}s, them {:?}, place {}", r.mine, r.foes.iter().map(|f| (f.done * 10.0).round() / 10.0).collect::<Vec<_>>(), r.place(-g.rider.p.z)); assert!(r.mine > 0.0);
         }
@@ -121,4 +121,25 @@ fn pits(p: &peak::Peak) -> Vec<(f64, f64, f64)> {
         println!("  end: {:?} v {:.1} p {:?} h {:.2}", g.rider.state, g.rider.v.len(), g.rider.p, g.rider.h); println!("run {k}: steepest {:.0} deg, worst climb {worst:.1} m, past its end {:?}, reached {furthest:.0} m, home {} in {t:.0} s, {} falls", steepest.atan().to_degrees(), at_bottom, g.over, g.rider.falls);
         assert!(worst < 2.5, "run {k} has a hump of {worst}"); assert!(at_bottom.is_some(), "run {k} can't be ridden");
     }
+}
+/// Shoving somebody twice puts them on the ground, and riding into a slow rider hurts them more than you
+#[test] fn riders_push_each_other() {
+    use ride::rivals::*; let mut g = Game::new(); g.start(Mode::Free, 5); g.rivals = Rivals::line_up(&g.world, 1, Kind::School); let mut t = 0.0; let (mut landed, mut downs, mut hits) = (0, 0, 0); let mut waited = 0.0;
+    while t < 60.0 && downs < 2 { let keys = bot::drive(&g.world, &g.rider); if g.rivals.near(&g.rider).is_some() && waited <= 0.0 { g.rivals.shove(); waited = 1.0; } waited -= STEP; g.tick(STEP * 1.0001, keys, false); t += STEP; while g.build.work(&mut g.world, -g.rider.p.z, 400) { if g.build.waiting() { g.build.taken(); } }
+        for e in g.rider.events.drain(..) { match e.kind { ev::SHOVE => { landed += 1; hits += (e.b > 0.0) as i32; } ev::DOWNED => downs += 1, _ => {} } } assert!(g.rider.p.x.is_finite() && g.rivals.foes[0].r.q.w.is_finite()); }
+    println!("school: {landed} shoves landed, {hits} knocked down, {downs} takedowns in {t:.1}s"); assert!(landed >= 2 && downs >= 2, "shoving does nothing");
+}
+/// Somebody goes out each time the clock runs down, and somebody wins
+#[test] fn a_knockout_ends() {
+    use ride::rivals::*; for (seed, boost) in [(3u32, false), (8, true), (21, true), (34, false)] {
+        let mut g = Game::new(); g.start(Mode::Free, seed); g.rivals = Rivals::line_up(&g.world, 5, Kind::Knockout); let mut t = 0.0; let mut outs = vec![]; let (mut hit, mut bump, mut mine) = (0, 0, 0);
+        while t < 200.0 && !g.over { let mut keys = bot::drive(&g.world, &g.rider); if boost && g.rider.state == State::Ride { keys.y = 1.0; keys.grab = g.rider.flow > 0.2; if (t * 3.0) as i32 % 5 == 0 { g.rivals.shove(); } } g.tick(STEP * 1.0001, keys, false); t += STEP; while g.build.work(&mut g.world, -g.rider.p.z, 400) { if g.build.waiting() { g.build.taken(); } }
+            for e in g.rider.events.drain(..) { match e.kind { ev::OUT => outs.push(e.a as i32), ev::HIT => hit += 1, ev::BUMP => bump += 1, ev::DOWNED => mine += 1, _ => {} } } }
+        println!("average {:.1} m/s, others {:?}", -g.rider.p.z / t, g.rivals.foes.iter().map(|f| (f.s + g.rider.p.z) as i32).collect::<Vec<_>>()); println!("knockout {seed} {boost}: {t:.0}s out {outs:?} won {} lost {} | {hit} hits taken, {bump} bumps, {mine} takedowns, {} falls", g.rivals.won, g.rivals.lost, g.rider.falls); assert!(g.over && (g.rivals.won || g.rivals.lost));
+    }
+}
+#[test] fn takedowns_can_be_had() {
+    use ride::rivals::*; for seed in [2u32, 9, 40] { let mut g = Game::new(); g.start(Mode::Free, seed); g.rivals = Rivals::line_up(&g.world, 5, Kind::Takedown); g.timed = true; g.time_left = 90.0; let mut t = 0.0; let (mut hit, mut near) = (0, 0.0);
+        while t < 120.0 && !g.over { let mut keys = bot::drive(&g.world, &g.rider); if g.rider.state == State::Ride { let s = -g.rider.p.z; if let Some(f) = g.rivals.foes.iter().filter(|f| f.r.state != State::Down && f.s > s - 3.0 && f.s < s + 12.0).min_by(|a, b| a.s.total_cmp(&b.s)) { let here = g.world.course(s); let want = f.r.p.x - here; let safe = g.world.clear_of(s, want, 26.0); let to = here + safe - g.rider.p.x; keys.x = (to * 0.22 - g.rider.h * 1.6).clamp(-1.0, 1.0); keys.y = 1.0; near += STEP; } } if g.rivals.near(&g.rider).is_some() && (t * 1.4 / 1.0f64).fract() < 0.01 { g.rivals.shove(); } g.tick(STEP * 1.0001, keys, false); t += STEP; while g.build.work(&mut g.world, -g.rider.p.z, 400) { if g.build.waiting() { g.build.taken(); } } for e in g.rider.events.drain(..) { if e.kind == ev::HIT { hit += 1; } } }
+        println!("takedown {seed}: {} in 90 s, {hit} hits taken, {} falls, chasing {near:.0}s, speed {:.0}", g.rivals.took, g.rider.falls, g.rider.top); assert!(g.rivals.took >= 4); }
 }
