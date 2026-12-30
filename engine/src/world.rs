@@ -53,7 +53,7 @@ pub struct World {
     pub decor: VecDeque<Prop>, pub lifts: VecDeque<Lift>, slalom: VecDeque<(f64, f64, f64)>, // decor: things placed by hand. slalom: stretches of trees on the trail (from, to, how wild)
     bins: Vec<[u8; 14]>, binned: Vec<i64>, kick_ring: Vec<Kicker>, kick_n: usize,
     cliffs: VecDeque<(f64, f64)>, plan: VecDeque<(f64, f64, f64, f64)>, planned: f64, last: u8, next_lift: f64, sections: u32, width: f64, rail_ids: u32,
-    pub ask_hour: f64, pub weather: u8, pub slab_props: Vec<Vec<Prop>>, pub slab_of: Vec<i64>, phase: [f64; 2],
+    pub ask_hour: f64, pub ask_run: Option<usize>, pub weather: u8, pub slab_props: Vec<Vec<Prop>>, pub slab_of: Vec<i64>, phase: [f64; 2],
 }
 
 // The Run, set by hand: metres down, metres right of the middle, length
@@ -69,7 +69,7 @@ impl World {
         let mut seed: u32 = 7;                                   // the same bumps as always: The Run keeps its shape
         let mut lat = vec![0.0; LAT_N]; for l in lat.iter_mut() { seed = (seed ^ (seed >> 15)).wrapping_mul(1 | seed).wrapping_add(0x6D2B79F5); *l = ((seed ^ (seed >> 14)) as f64) / 4294967296.0 * 2.0 - 1.0; }
         World { peak: Peak::new(&lat), mode: Mode::Run, seed: 0, lat, rng: Rng(1), rows: vec![Row::default(); RING], made: START as i64 - 40, kickers: VecDeque::new(), rails: VecDeque::new(), bolts: VecDeque::new(), pads: VecDeque::new(), stickers: vec![], decor: VecDeque::new(), lifts: VecDeque::new(), slalom: VecDeque::new(),
-            bins: vec![[255; 14]; 128], binned: vec![i64::MIN; 128], kick_ring: vec![Kicker::default(); 240], kick_n: 0, cliffs: VecDeque::new(), plan: VecDeque::new(), planned: 0.0, last: 99, next_lift: 0.0, sections: 0, weather: 0, width: 18.0, rail_ids: 0, ask_hour: -1.0, slab_props: (0..SLABS).map(|_| Vec::with_capacity(220)).collect(), slab_of: vec![i64::MIN; SLABS], phase: [0.0, 1.3] }
+            bins: vec![[255; 14]; 128], binned: vec![i64::MIN; 128], kick_ring: vec![Kicker::default(); 240], kick_n: 0, cliffs: VecDeque::new(), plan: VecDeque::new(), planned: 0.0, last: 99, next_lift: 0.0, sections: 0, weather: 0, width: 18.0, rail_ids: 0, ask_hour: -1.0, ask_run: None, slab_props: (0..SLABS).map(|_| Vec::with_capacity(220)).collect(), slab_of: vec![i64::MIN; SLABS], phase: [0.0, 1.3] }
     }
     pub fn endless(&self) -> bool { self.mode != Mode::Run }
     /// Time of day at a place on the mountain
@@ -78,7 +78,7 @@ impl World {
     pub fn sun(&self, s: f64) -> V3 { sky::light(self.hour(s)) }
 
     pub fn reset(&mut self, mode: Mode, seed: u32) {
-        self.mode = mode; if mode == Mode::Peak { self.peak.make(seed, self.ask_hour); } self.seed = seed; self.rng = Rng(seed ^ 0x9E37_79B9); self.made = START as i64 - 40; self.kickers.clear(); self.rails.clear(); self.bolts.clear(); self.pads.clear(); self.stickers.clear(); self.decor.clear(); self.lifts.clear(); self.slalom.clear(); self.cliffs.clear(); self.plan.clear();
+        self.mode = mode; if mode == Mode::Peak { self.peak.grand = self.ask_run; self.peak.make(seed, self.ask_hour); } self.seed = seed; self.rng = Rng(seed ^ 0x9E37_79B9); self.made = START as i64 - 40; self.kickers.clear(); self.rails.clear(); self.bolts.clear(); self.pads.clear(); self.stickers.clear(); self.decor.clear(); self.lifts.clear(); self.slalom.clear(); self.cliffs.clear(); self.plan.clear();
         self.binned.fill(i64::MIN); self.kick_n = 0; self.last = 99; self.sections = 0; self.width = 18.0; self.rail_ids = 0; self.slab_of.fill(i64::MIN); self.planned = 40.0; self.next_lift = if mode == Mode::Free { 60.0 } else { 520.0 };
         self.phase = if mode == Mode::Run { [0.0, 1.3] } else { [self.rng.range(0.0, TAU), self.rng.range(0.0, TAU)] };
         if mode == Mode::Peak { self.planned = f64::INFINITY; self.next_lift = f64::INFINITY; } else if mode == Mode::Run { self.plan_run(); self.planned = f64::INFINITY; self.next_lift = f64::INFINITY; self.extend(560.0); } else { self.extend(560.0); let y = self.height(self.course(8.0), -8.0); self.decor.push_front(prop(shape::ARCH, v(self.course(8.0), y - 0.1, -8.0), 0.0, 1.0)); }

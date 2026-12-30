@@ -1,7 +1,7 @@
 // The open mountain for Heli Drop: square tiles that are fine up close and coarse far away, a patch of snow around the rider that really gets pressed down, the line you rode, and cloth.
 import { O } from './engine.js';
 const V = 33, SLOT = V * V * 16, SLOTS = 420, N = 192, M = 1024, REACH = 4.7, LINE = 6000;
-const GROUND = `uniform sampler2D S, R, D; uniform vec4 at, LA, LB, LW; uniform vec2 eye2; in vec3 P, N, W; in vec2 q; in vec4 F; in float lit, wood; out vec4 o;
+const GROUND = `uniform sampler2D S, R, D; uniform vec4 at, LA, LB, LW; uniform vec2 eye2; uniform float ey; in vec3 P, N, W; in vec2 q; in vec4 F; in float lit, wood; out vec4 o;
 float deepAt(vec2 u){ return dot(textureLod(D, u, 0.).rg, vec2(-.95, .46)); }
 // how far off the middle of a groomed run this bit of snow is (the same sum the engine uses)
 float off_(vec4 l, float x, float s){ float c = (l.x + l.y*sin(s/173. + l.z) + .45*l.y*sin(s/71. + l.w))*smoothstep(0., 180., s); return x - mix(c, LW.z, smoothstep(2050., 2660., s)); }
@@ -22,14 +22,16 @@ void main(){ float m = length(P); vec3 v = P/m, n0 = normalize(N); vec2 rel = ab
 #endif
   float groom = 0., cord = 0.; { vec2 w = P.xz + eye2; float s = -w.y; if (LW.x > 0. && s > 10. && s < 2810.) { float a = off_(LA, w.x, s), b = off_(LB, w.x, s), ga = 1. - smoothstep(LW.x - 2.5, LW.x + 1., abs(a)), gb = 1. - smoothstep(LW.y - 2.5, LW.y + 1., abs(b)); groom = max(ga, gb)*smoothstep(10., 40., s);
       if (groom > 0.) { float d = ga > gb ? a : b, fine = exp(-m*.045), coarse = exp(-m*.008); e *= 1. - .72*groom*(1. - deep); float wave = d*39.27; e.x += cos(wave)*.42*groom*fine*(1. - deep); cord = groom*(sin(wave)*.045*fine + sin(d*2.1)*.030*coarse)*(1. - deep); } } }
-  vec3 n = normalize(n0 + vec3(e.x, 0., e.y)*1.1); float k = max(dot(n, L), 0.), back = max(dot(v, L), 0.); vec3 sky = mix(K[6].xyz, K[5].xyz, n.y*.5 + .5)*open_*(.86 + .28*A.b);
-  vec3 c = SUN*(k*(.42 + .60*k) + .04)*sun + sky + W; back *= back; c += (SUN*.10 + K[4].xyz*.10)*back*back*sun*(.5 + A.b)*(1. - K[6].w*.6); c *= mix(.57 + .18*Z_.b + .10*Y_.b, .70, groom*.8) + cord; c = mix(c, c*vec3(.70,.86,1.08), min(deep*2.4, .85));
+  float flat_ = smoothstep(.45, .76, n0.y); vec3 n = normalize(n0 + vec3(e.x, 0., e.y)*1.1*(.15 + .85*flat_));  /* pictures taken from above smear down a steep face, so they fade there */ float k = max(dot(n, L), 0.), back = max(dot(v, L), 0.); vec3 sky = mix(K[6].xyz, K[5].xyz, n.y*.5 + .5)*open_*(.86 + .28*A.b);
+  vec3 c = SUN*(k*(.42 + .60*k) + .04)*sun + sky + W; back *= back; c += (SUN*.10 + K[4].xyz*.10)*back*back*sun*(.5 + A.b)*(1. - K[6].w*.6); c *= mix(.57 + .18*Z_.b + .10*Y_.b, .70, max(groom*.8, 1. - flat_)) + cord; c = mix(c, c*vec3(.70,.86,1.08), min(deep*2.4, .85));
   
 #ifdef TRACKS
   float g = smoothstep(.80, 1., B.a)*step(.62, fract(B.r*61. + B.g*37. + dot(v, vec3(23., 31., 17.)))); c += (SUN*sun + sky*.5)*g*near*smoothstep(2., 5., m)*2.4;
 #endif
  
-  float ny = n0.y + (Z_.b - .5)*.20 + (Y_.b - .5)*.14, rock = smoothstep(.60, .47, ny); if (rock > 0.) { float r = .55 + .9*A.b + (B.b - .5)*near, lay = smoothstep(.52, .70, A.b*.6 + Z_.b*.55); c = mix(c, mix(vec3(.165,.155,.16)*r*(SUN*k*sun*1.25 + sky*1.15 + W), c*1.02, lay*smoothstep(.30, .52, n0.y)*.9), rock); }
+  if (n0.y < .76) { float u = abs(n0.x) > abs(n0.z) ? q.y : q.x, h = P.y + ey; vec4 V = texture(R, vec2(u/16., h/15.)), U = texture(S, vec2(h/15., u/32.) + .37);      // a steep face is mapped by height, so it shows ledges, not smears
+    float rock = smoothstep(.60, .47, n0.y + (V.b - .5)*.24 + (U.b - .5)*.20), r = .50 + .7*V.b + (U.b - .5)*.7 + (B.b - .5)*near*.5, lay = smoothstep(.52, .70, V.b*.55 + U.b*.6); float k0 = max(dot(n0, L), 0.); vec3 sky0 = mix(K[6].xyz, K[5].xyz, n0.y*.5 + .5)*open_, stone = vec3(.165,.155,.16)*r*(SUN*k0*sun*1.25 + sky0*1.15 + W), ledge = (SUN*(k0*(.42 + .60*k0) + .04)*sun + sky0 + W)*.64;
+    c = mix(c, mix(stone, ledge, lay*smoothstep(.25, .52, n0.y)*.9), rock); }
   float far = wood*smoothstep(at.z*.62, at.z*.98, m); if (far > 0.) { float t = smoothstep(.30, .72, wood + (Y_.b - .5)*2.6 + (Z_.b - .5)*1.4); c = mix(c, vec3(.010,.032,.038)*(.5 + A.b)*SUN*(k*sun*.8 + .04) + sky*vec3(.050,.080,.095), t*min(far/max(wood, .05), 1.)*.78); }                             // woods too far away to draw tree by tree
   o = vec4(tone(mix(c, F.rgb, F.a)), 0.); }`;
 
@@ -55,7 +57,7 @@ export function open({ gl, prog, buffer, layout, vaoOf, engine, bind }) {
     let k = O.rects; const send = (t, w, name, n, comps, fmt, type, Type) => { if (!n && !first) return; gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, t); const px = engine.view(name, w * w * comps, Type); if (first) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, w, fmt, type, px); else { gl.pixelStorei(gl.UNPACK_ROW_LENGTH, w); for (let i = 0; i < n; i++) { const [x, y, a, b] = out.subarray(k + i * 4, k + i * 4 + 4); gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, a, b, fmt, type, px, (y * w + x) * comps); } gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); } };
     const [a, b] = [out[O.rectN], out[O.rectN + 1]]; send(heights, N, 'ground', a, 1, gl.RED, gl.FLOAT, Float32Array); k += a * 4; send(map, M, 'map', b, 4, gl.RGBA, gl.UNSIGNED_BYTE, Uint8Array); first = false; gl.activeTexture(gl.TEXTURE0);
   }
-  function lanes(p, out) { const a = O.lanes; gl.uniform4f(p.LA, out[a], out[a + 1], out[a + 2], out[a + 3]); gl.uniform4f(p.LB, out[a + 4], out[a + 5], out[a + 6], out[a + 7]); gl.uniform4f(p.LW, out[a + 8], out[a + 9], out[a + 10], 0); gl.uniform2f(p.eye2, out[O.drift + 11], out[O.drift + 13]); }
+  function lanes(p, out) { const a = O.lanes; gl.uniform4f(p.LA, out[a], out[a + 1], out[a + 2], out[a + 3]); gl.uniform4f(p.LB, out[a + 4], out[a + 5], out[a + 6], out[a + 7]); gl.uniform4f(p.LW, out[a + 8], out[a + 9], out[a + 10], 0); gl.uniform1f(p.ey, out[125]); gl.uniform2f(p.eye2, out[O.drift + 11], out[O.drift + 13]); }
   function draw(out, far) {
     pull(out); const n = out[O.tiles], list = engine.view('tiles', n * 6), d = O.drift, close = out[d + 10] > 0, E = [out[d + 4], out[d + 5]], mid = [out[d] + 12, out[d + 1] + 12]; bind(2, map);
     for (const [p, kind] of [[holed, 2], [tracked, 1], [plain, 0], [distant, 3]]) { gl.useProgram(p.p); gl.uniform2f(p.E, ...E); gl.uniform4f(p.at, kind === 2 ? mid[0] : out[d + 6], kind === 2 ? mid[1] : out[d + 7], far, 0); lanes(p, out); for (let i = 0; i < n; i++) { const q = i * 6; if (list[q + 5] !== kind) continue; gl.uniform4f(p.O, list[q + 2], list[q + 3], list[q + 4], list[q + 1]); gl.bindVertexArray(vao(list[q])); gl.drawElements(gl.TRIANGLES, ix.length, gl.UNSIGNED_SHORT, 0); } }

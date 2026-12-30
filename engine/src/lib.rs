@@ -2,6 +2,7 @@
 //! everything worth drawing as plain numbers. No drawing and no sound in here.
 pub mod bot; pub mod cloth; pub mod drift; pub mod fx; pub mod horizon; pub mod math; pub mod peak; pub mod rider; pub mod sky; pub mod slab; pub mod tiles; pub mod view; pub mod world;
 pub mod rivals;
+pub mod grand;
 pub mod chairlift;
 use cloth::Cloth; use drift::Drift; use fx::Fx; use horizon::Horizon; use math::*; use peak::{Peak, CELL, FOOT}; use tiles::Tiles; use rider::*; use slab::*; use std::cell::UnsafeCell; use view::*; use world::*;
 
@@ -34,8 +35,8 @@ impl Game {
     /// What you ride and what you have learned: kept from one run to the next
     pub fn equip(&mut self, gear: (Stats, u8, u8, u32)) { self.gear = gear; let r = &mut self.rider; r.kit = gear.0; r.family = gear.1; r.style = gear.2; r.skills = gear.3; }
     fn board_heli(&mut self, seed: u32) {
-        let y = self.world.height(0.0, 0.0); let high = if self.gear.3 >> rider::skill::WING & 1 == 1 { 44.0 } else { 10.5 };                  // with a wingsuit on, you jump from higher up
-        self.heli = Heli { p: v(0.4, y + high, 2.5), yaw: 0.35, ..Default::default() }; let mut g = Rng(seed ^ 0xA5A5); for _ in 0..3 { g.f(); } self.slide.at = if g.f() < 0.62 { g.range(620.0, 1500.0) } else { 1e9 }; self.perch(0.0);
+        let at = self.world.peak.grand.map_or(0.0, grand::across); let y = self.world.height(at, 0.0); let high = if self.gear.3 >> rider::skill::WING & 1 == 1 { 44.0 } else { 10.5 };                  // with a wingsuit on, you jump from higher up
+        self.heli = Heli { p: v(at + 0.4, y + high, 2.5), yaw: 0.35, ..Default::default() }; let mut g = Rng(seed ^ 0xA5A5); for _ in 0..3 { g.f(); } self.slide.at = if g.f() < 0.62 { g.range(620.0, 1500.0) } else { 1e9 }; self.perch(0.0);
     }
     /// The rider waits on the skid until told to go
     fn perch(&mut self, t: f64) {
@@ -79,7 +80,7 @@ impl Game {
         let on = matches!(r.state, State::Ride | State::Down); if self.line_n < LINE && self.line_last.is_none_or(|l| (p - l).len() > if on { 0.8 } else { 4.0 }) { self.line_last = Some(p); let t = r.v.flat().unit(); let w = 0.24 + r.slide * 0.35; let (x, z) = (-t.z * w, t.x * w); let y = self.world.height(p.x, p.z) as f32; let a = if on { (0.35 + r.sink) as f32 } else { 0.0 }; for q in [-1.0, 1.0] { self.line.extend([p.x as f32, y, p.z as f32, (x * q) as f32, (z * q) as f32, a]); } self.line_n += 1; }
     }
     /// Over the back or off the map: the helicopter brings the rider back to the front of the mountain
-    fn fetch(&mut self) { let s = (-self.rider.p.z).max(60.0); let x = self.rider.p.x.clamp(-120.0, 120.0); let r = &mut self.rider; r.state = State::Air; r.p = v(x, self.world.height(x, -s) + 3.0, -s); r.v = v(0.0, 0.0, -4.0); r.h = 0.0; r.lift_off(); r.first = true; r.ghost = 1.6; let p = r.p; r.events.push(Event { kind: ev::LOST, a: 0.0, b: 0.0, c: 0.0, p }); self.slide.on = false; self.old = snap(r); self.seen = Seen::new(r); self.rig = Rig::new(r); self.rig.jump_in(); self.drift.lift(); self.line_last = None; }
+    fn fetch(&mut self) { let s = (-self.rider.p.z).max(60.0); let mid = if self.world.peak.grand.is_some() { self.world.peak.home.x } else { 0.0 }; let x = self.rider.p.x.clamp(mid - 120.0, mid + 120.0); let r = &mut self.rider; r.state = State::Air; r.p = v(x, self.world.height(x, -s) + 3.0, -s); r.v = v(0.0, 0.0, -4.0); r.h = 0.0; r.lift_off(); r.first = true; r.ghost = 1.6; let p = r.p; r.events.push(Event { kind: ev::LOST, a: 0.0, b: 0.0, c: 0.0, p }); self.slide.on = false; self.old = snap(r); self.seen = Seen::new(r); self.rig = Rig::new(r); self.rig.jump_in(); self.drift.lift(); self.line_last = None; }
     fn fly_heli(&mut self, dt: f64) {
         let h = &mut self.heli; h.t += dt; match h.phase {
             0 => if self.rider.state != State::Perch { h.phase = 1; h.t = 0.0; },
@@ -231,6 +232,8 @@ fn mode(m: u32) -> Mode { match m { 1 => Mode::Endless, 2 => Mode::Jam, 3 => Mod
 #[no_mangle] pub extern "C" fn taken() { let g = game(); if g.world.mode == Mode::Peak { g.tiles.taken() } else { g.build.taken() } }
 /// Time of day for the next mountain, or -1 to let the mountain decide
 #[no_mangle] pub extern "C" fn hour(h: f64) { game().world.ask_hour = h }
+/// Which famous run of the Grand Mountain to drop in on next; anything below nought for an ordinary mountain
+#[no_mangle] pub extern "C" fn famous(k: i32) { game().world.ask_run = if k >= 0 { Some((k as usize).min(grand::COUNT - 1)) } else { None } }
 /// Seconds on the clock. 0 for no clock
 #[no_mangle] pub extern "C" fn clock(s: f64) { let g = game(); g.timed = s > 0.0; g.time_left = s }
 /// 0 nothing, 1 scarf, 2 cape

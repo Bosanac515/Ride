@@ -102,3 +102,23 @@ fn pits(p: &peak::Peak) -> Vec<(f64, f64, f64)> {
         assert!(at > 20.0 && at < 80.0 && s < 120.0 && low > 1.0 && g.over);
     }
 }
+/// The Grand Mountain: every run has solid ground, a way down, and nowhere to get stuck
+#[test] fn every_famous_run_can_be_ridden() {
+    for k in 0..ride::grand::COUNT {
+        let mut g = Game::new(); g.world.ask_run = Some(k); g.start(Mode::Peak, 2027);
+        let r = &ride::grand::RUNS[k];
+        // the floor of the run: always downhill over any thirty metres, never a wall across it
+        let mut worst: f64 = -1e9; let mut steepest: f64 = 0.0; let mut s = 20.0; while s < r.to + 250.0 { let h = |s: f64| g.world.height(ride::grand::middle(k, s), -s); if h(s + 30.0) - h(s) > worst { worst = h(s + 30.0) - h(s); if worst > 0.0 { println!("  climb {worst:.1} at s {s:.0}"); } } if s > r.from && s < r.to { steepest = steepest.max((h(s) - h(s + 8.0)) / 8.0); } s += 2.0; }
+        // off the helicopter and straight down the middle of it
+        let mut t = 0.0; let mut furthest: f64 = 0.0; let mut stuck = 0.0; let mut at_bottom = None;
+        while t < 420.0 && !g.over {
+            let mut keys = bot::drive(&g.world, &g.rider); let s = -g.rider.p.z;
+            if s > 40.0 && s < r.to && g.rider.state == State::Ride { let ahead = ride::grand::middle(k, s + 16.0); let want = (ahead - g.rider.p.x).atan2(16.0); let turn = (want - g.rider.h) * 2.2; keys.x = turn.clamp(-1.0, 1.0); keys.y = if g.rider.v.len() > 19.0 { -0.6 } else { 0.0 }; keys.jump = false; }
+            g.tick(STEP * 1.0001, keys, false); t += STEP; g.rider.events.clear(); assert!(g.rider.p.x.is_finite() && g.rider.p.y.is_finite() && g.rider.q.w.is_finite(), "not a number on run {k}");
+            if -g.rider.p.z > furthest + 1.0 { furthest = -g.rider.p.z; stuck = 0.0; } else { stuck += STEP; if stuck > 40.0 { break; } }
+            if at_bottom.is_none() && furthest > r.to { at_bottom = Some((t, g.rider.falls)); }
+        }
+        println!("  end: {:?} v {:.1} p {:?} h {:.2}", g.rider.state, g.rider.v.len(), g.rider.p, g.rider.h); println!("run {k}: steepest {:.0} deg, worst climb {worst:.1} m, past its end {:?}, reached {furthest:.0} m, home {} in {t:.0} s, {} falls", steepest.atan().to_degrees(), at_bottom, g.over, g.rider.falls);
+        assert!(worst < 2.5, "run {k} has a hump of {worst}"); assert!(at_bottom.is_some(), "run {k} can't be ridden");
+    }
+}
