@@ -35,14 +35,14 @@ pub fn camera(eye: V3, target: V3, fov: f64, aspect: f64, near: f64, far: f64, s
     for c in 0..4 { vp[c * 4] = rr[c] * a - sx * bb[c]; vp[c * 4 + 1] = uu[c] * b - sy * bb[c]; vp[c * 4 + 2] = bb[c] * za + if c == 3 { zb } else { 0.0 }; vp[c * 4 + 3] = -bb[c]; } Cam { eye, f, r, u, t, aspect, sx, sy, vp }
 }
 
-pub struct Rig { yaw: Glide, tilt: Glide, y: Option<Glide>, back: Glide, up: Glide, fov: Glide, roll: Glide, lift: Glide, side: Glide, pub shake: f64, swoop: f64, rear: f64, pub look_back: bool }
+pub struct Rig { yaw: Glide, tilt: Glide, y: Option<Glide>, back: Glide, up: Glide, fov: Glide, roll: Glide, lift: Glide, side: Glide, pub shake: f64, swoop: f64, rear: f64, pub look_back: bool, pub pov: f64, pub head: V3 }
 /// What the camera is doing: showing the rider off, chasing, waiting at the helicopter's door, looking around for a photo, or looking back up at the line you rode
 #[derive(Clone, Copy)]
 pub enum Shot { Menu, Play, Over, Door(V3, f64), Photo(f64, f64, f64, f64), Back(V3, V3, f64) }
 #[derive(Clone, Copy)]
-pub struct Look { pub dt: f64, pub clock: f64, pub aspect: f64, pub shot: Shot, pub calm: bool, pub near: f64 }
+pub struct Look { pub dt: f64, pub clock: f64, pub aspect: f64, pub shot: Shot, pub calm: bool, pub near: f64, pub first: bool }
 impl Rig {
-    pub fn new(r: &Rider) -> Rig { let g = Glide::new; Rig { yaw: g(0.0), tilt: g(-0.28), y: Some(g(r.p.y)), back: g(5.4), up: g(1.9), fov: g(58.0), roll: g(0.0), lift: g(0.0), side: g(0.0), shake: 0.0, swoop: 0.0, rear: 0.0, look_back: false } }
+    pub fn new(r: &Rider) -> Rig { let g = Glide::new; Rig { yaw: g(0.0), tilt: g(-0.28), y: Some(g(r.p.y)), back: g(5.4), up: g(1.9), fov: g(58.0), roll: g(0.0), lift: g(0.0), side: g(0.0), shake: 0.0, swoop: 0.0, rear: 0.0, look_back: false, pov: 0.0, head: v(0.0, 1.6, 0.0) } }
     pub fn jump_in(&mut self) { self.swoop = 1.0; }
     fn chase(&mut self, w: &World, s: &Seen, r: &Rider, l: Look, tall: bool) -> (V3, V3) {
         let dt = l.dt; let sp = s.s.v.len(); let flat = s.s.v.flat(); let side = flat.len(); let air = s.air; let h = flat * (1.0 / side.max(1e-6)); let p = s.s.p;
@@ -66,8 +66,15 @@ impl Rig {
         let eye = clear(eye, 0.75); let (mut ce, mut ca) = self.chase(w, s, r, l, tall); self.rear += (if self.look_back && matches!(l.shot, Shot::Play) { 1.0 } else { 0.0 } - self.rear).clamp(-l.dt * 5.0, l.dt * 5.0); if self.rear > 0.0 { let t = ease(0.0, 1.0, self.rear); let q = around(PI * t, 6.2, 2.1); let up = clear(q, 1.0); ce = ce.lerp(up, ease(0.0, 0.35, t)); ca = ca.lerp(p + UP * 1.7, ease(0.0, 0.6, t)); } let to = if play { 1.0 } else { 0.0 }; self.swoop += (to - self.swoop).clamp(-l.dt / 1.4, l.dt / 0.95); let k = self.swoop * self.swoop * (3.0 - 2.0 * self.swoop);
         let j = if l.calm { 0.0 } else { self.shake + l.near * 0.07 + if r.burning { 0.008 } else { 0.0 } } * k; let jit = v((l.clock * 37.0).sin() * j, (l.clock * 31.0).cos() * j, 0.0); let rest = match l.shot { Shot::Menu => 1.0 - k, Shot::Door(_, side) => side * (1.0 - k), _ => 0.0 };
         let (mut e, mut a, mut fov) = (ce.lerp(eye, 1.0 - k) + jit, ca.lerp(aim, 1.0 - k) + jit * 0.5, mix(if tall { 62.0 } else { 52.0 }, self.fov.at, k));
+        // through the rider's eyes: from where the head really is, looking where the ride is going. In the air it stays level and steady, so flips don't turn your stomach
+        let want = if l.first && play && !matches!(r.state, State::Down | State::Perch | State::Done) && self.rear == 0.0 { 1.0 } else { 0.0 }; self.pov += (want - self.pov).clamp(-l.dt * 2.6, l.dt * 3.0); let pv = ease(0.0, 1.0, self.pov);
+        if pv > 0.0 {
+            let (sy, cy) = self.yaw.at.sin_cos(); let (st, ct) = (self.tilt.at - 0.31 - 0.06 * s.air).clamp(-1.15, 0.2).sin_cos(); let f = v(sy * ct, st, -cy * ct);
+            let pe = clear(p + self.head.lerp(v(0.0, 1.55, 0.0), s.air) + v(sy, 0.0, -cy) * 0.11 + UP * 0.05, 0.45); let speed = if l.calm { 0.0 } else { (s.s.v.len() - 8.0).clamp(0.0, 34.0) * 0.30 + if r.boost > 0.0 { 6.0 } else { 0.0 } };
+            e = e.lerp(pe + jit * 0.5, pv); a = a.lerp(pe + f * 6.0 + jit * 0.3, pv); fov = mix(fov, if tall { 86.0 } else { 72.0 } + speed, pv);
+        }
         if let Shot::Back(be, ba, t) = l.shot { if t > 0.0 { let q = (e - a).unit(); let _ = q; e = clear(e.lerp(be, t), 2.0); a = a.lerp(ba, ease(0.0, 0.7, t)); fov = mix(fov, if tall { 64.0 } else { 46.0 }, t); } }
-        let near = if w.mode == Mode::Peak { 0.35 } else { 0.25 }; camera(e, a, fov, l.aspect, near, far, if tall { 0.0 } else { 0.42 * rest }, if tall { 0.52 * rest } else { 0.0 }, self.roll.at * k)
+        let near = if w.mode == Mode::Peak { 0.35 } else { 0.25 }; camera(e, a, fov, l.aspect, mix(near, 0.18, pv), far, if tall { 0.0 } else { 0.42 * rest }, if tall { 0.52 * rest } else { 0.0 }, self.roll.at * k * (1.0 + pv * 0.9))
     }
 }
 

@@ -29,15 +29,15 @@ async function load() {
   const show = s => { ui = s; root.className = s; }, best = m => store.get('ride-best-' + m), timed = () => mission ? !!mission.time : mode === JAM || mode === BIG;
 
   // -------------------------------------------------------------- controls
-  const held = new Set(), stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 }, pads = { jump: false, grab: false, skill: false }, MAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', Space: 'jump', ShiftLeft: 'grab', ShiftRight: 'grab', KeyG: 'grab', KeyE: 'skill', KeyC: 'back', KeyQ: 'back' }; let startWas = false;
+  const held = new Set(), stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 }, pads = { jump: false, grab: false, skill: false }, MAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', Space: 'jump', ShiftLeft: 'grab', ShiftRight: 'grab', KeyG: 'grab', KeyE: 'skill', KeyC: 'back', KeyQ: 'back' }; let startWas = false, viewWas = false;
   function keys() {
     let x = held.has('r') - held.has('l') + stick.x, y = held.has('u') - held.has('d') + stick.y, jump = held.has('jump') || pads.jump, grab = held.has('grab') || pads.grab, skill = held.has('skill') || pads.skill, back = held.has('back');
-    for (const g of navigator.getGamepads?.() ?? []) if (g?.connected) { const dead = v => Math.abs(v) < .18 ? 0 : v, b = i => !!g.buttons[i]?.pressed; x += dead(g.axes[0] ?? 0) + b(15) - b(14); y += -dead(g.axes[1] ?? 0) + b(12) - b(13); jump ||= b(0); grab ||= b(1) || b(5) || b(7); skill ||= b(2) || b(6); back ||= b(3) || b(4); const s = b(9) || ui !== 'playing' && b(0); if (s && !startWas) ui === 'playing' ? pause() : $('#play').click(); startWas = s; }
+    for (const g of navigator.getGamepads?.() ?? []) if (g?.connected) { const dead = v => Math.abs(v) < .18 ? 0 : v, b = i => !!g.buttons[i]?.pressed; x += dead(g.axes[0] ?? 0) + b(15) - b(14); y += -dead(g.axes[1] ?? 0) + b(12) - b(13); jump ||= b(0); grab ||= b(1) || b(5) || b(7); skill ||= b(2) || b(6); back ||= b(3) || b(4); if (b(8) && !viewWas && ui === 'playing') $('#view').click(); viewWas = b(8); const s = b(9) || ui !== 'playing' && b(0); if (s && !startWas) ui === 'playing' ? pause() : $('#play').click(); startWas = s; }
     return { x: clamp(x, -1, 1), y: clamp(y, -1, 1), jump, grab, skill, back };
   }
   const clear = () => { held.clear(); stick.id = null; stick.x = stick.y = 0; pads.jump = pads.grab = pads.skill = false; };
   addEventListener('keydown', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.code === 'KeyM') return $('#mute').click(); if (e.code === 'KeyN' && !e.repeat) return $('#nextsong').click();
+    if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.code === 'KeyM') return $('#mute').click(); if (e.code === 'KeyN' && !e.repeat) return $('#nextsong').click(); if (e.code === 'KeyV' && !e.repeat && ui === 'playing') return $('#view').click();
     if (ui === 'playing') { if (e.code === 'KeyR') return begin(); if (e.code === 'Escape' || e.code === 'KeyP') return pause(); const k = MAP[e.code]; if (k) { held.add(k); e.preventDefault(); } return; }
     if (ui === 'paused' && (e.code === 'Escape' || e.code === 'KeyP')) return resume(); if (ui === 'finished' && e.code === 'KeyR') return begin();
     if (ui === 'photo') return e.code === 'Escape' ? unsnap() : null; if (ui === 'menu') { const d = { ArrowUp: -1, ArrowDown: 1 }[e.code]; if (e.code === 'Escape' && page !== 'home') return turn('home'); if (page === 'gear') return; if (d) { e.preventDefault(); rows.step(d); } else if (e.code === 'Enter' && e.target.closest?.('#modes')) { e.preventDefault(); $('#play').click(); } }
@@ -55,14 +55,18 @@ async function load() {
     else { while (engine.work(4000) === 1) { while (!view.upload()); engine.taken(); if (enough()) break; } while (view.rails()); } view.whole();
   }
   const target = () => page === 'missions' || mission ? mission : RUNS[run].id === 'campaign' ? MISSIONS[next()] : { ...RUNS[run], seed: RUNS[run].mode === RUN ? 1 : RUNS[run].mode === PEAK ? peak : any() }, next = () => Math.max(0, MISSIONS.findIndex(m => isOpen(stars, m.id) && !(stars[m.id] & 1)));
-  function fresh() { const t = target(); engine.hour(t.hour ?? -1); mountain(t.mode, t.seed); if (t.time) engine.clock(t.time); if (t.slab !== undefined) engine.slab(t.slab); }
+  // the weather is yours to pick for a run. Missions come with their own
+  let sky = store.get('ride-sky') % 3; const skyNow = () => mission || page === 'missions' || RUNS[run].id === 'campaign' ? 0 : sky;
+  function skyRow() { $('#weather').hidden = page !== 'home' || RUNS[run].id === 'campaign'; for (const b of $('#weather').querySelectorAll('button')) b.setAttribute('aria-checked', +b.dataset.sky === sky); }
+  $('#weather').addEventListener('click', e => { const to = e.target.dataset.sky; if (to === undefined || +to === sky) return; sky = +to; store.set('ride-sky', sky); ears.wake(); ears.play('tick'); skyRow(); scene(); });
+  function fresh() { const t = target(); engine.weather(skyNow()); engine.hour(t.hour ?? -1); mountain(t.mode, t.seed); if (t.time) engine.clock(t.time); if (t.slab !== undefined) engine.slab(t.slab); }
   const mark = s => '★'.repeat(s) + '☆'.repeat(3 - s), many = s => (s & 1) + (s >> 1 & 1) + (s >> 2 & 1);
   let picking = 0, again = 0; const scene = () => { const id = ++picking; cut(() => { if (id === picking) fresh(); }); };
 
   // One list, used twice. The chosen row opens up and says more
   const rows = (() => {
     const box = $('#modes'); let items = [], at = 0, chosen = () => { };
-    function draw() { box.replaceChildren(...items.map((r, i) => { const b = el('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', i === at); b.tabIndex = i === at ? 0 : -1; b.disabled = !!r.shut; const s = el('i', r.mark ?? '', 'sign ' + (r.sign ?? '')); s.setAttribute('aria-hidden', 'true'); b.append(s, el('b', r.name), el('em', r.side ?? '')); if (i === at) { const more = el('span', r.text); b.append(more); if (r.goals) { const ul = el('ul'); r.goals.forEach((g, k) => { const li = el('li', g.text, r.stars >> k & 1 ? 'done' : ''); ul.append(li); }); b.append(ul); } } b.addEventListener('click', () => { ears.wake(); if (i === at) return; go(i, true); }); b.addEventListener('dblclick', () => $('#play').click()); return b; })); }
+    function draw() { requestAnimationFrame(() => box.children[at]?.scrollIntoView({ block: 'nearest' })); box.replaceChildren(...items.map((r, i) => { const b = el('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', i === at); b.tabIndex = i === at ? 0 : -1; b.disabled = !!r.shut; const s = el('i', r.mark ?? '', 'sign ' + (r.sign ?? '')); s.setAttribute('aria-hidden', 'true'); b.append(s, el('b', r.name), el('em', r.side ?? '')); if (i === at) { const more = el('span', r.text); b.append(more); if (r.goals) { const ul = el('ul'); r.goals.forEach((g, k) => { const li = el('li', g.text, r.stars >> k & 1 ? 'done' : ''); ul.append(li); }); b.append(ul); } } b.addEventListener('click', () => { ears.wake(); if (i === at) return; go(i, true); }); b.addEventListener('dblclick', () => $('#play').click()); return b; })); }
     function go(i, focus) { at = i; draw(); if (focus) box.children[i].focus(); ears.play('tick'); chosen(i); }
     return { set(list, i, f) { items = list; at = i; chosen = f; draw(); }, step(d) { let i = at; do i = (i + d + items.length) % items.length; while (items[i].shut && i !== at); if (i !== at) go(i, true); }, focus() { box.children[at]?.focus(); }, get at() { return at; } };
   })();
@@ -70,10 +74,10 @@ async function load() {
   let chapter = 0, spin = 0;
   function turn(to, scenic = true) {                   // home, missions or gear
     const from = page; page = to; root.dataset.page = to; $('#title').textContent = { home: 'Drop in.', missions: 'Campaign', gear: 'Gear' }[to]; $('#tabs').hidden = to !== 'missions'; $('#gear').hidden = to !== 'gear'; $('#modes').hidden = to === 'gear'; $('#result').hidden = true; $('#again').hidden = $('#snap').hidden = true; $('#gearup').hidden = to !== 'home'; $('#other').hidden = to === 'home'; $('#other').textContent = 'Back'; $('#play').hidden = false; say('');
-    $('#xp').hidden = to === 'missions'; levelLine(); if (to === 'home') { mission = null; rows.set(RUNS.map(r => ({ ...r, side: sideOf(r) })), run, i => { run = i; store.set('ride-pick', RUNS[i].id); home(); scene(); }); home(); if (from !== 'home' && scenic) scene(); }
-    else if (to === 'missions') { chapter = MISSIONS[mission?.id ?? next()].chapter; mission ??= MISSIONS[next()]; tabs(); if (scenic) scene(); } else { wardrobe(); $('#play').textContent = 'Done'; $('#other').hidden = true; Object.assign(orbit, { turn: .55, tilt: .10, far: 4.4 }); if (scenic) cut(() => { engine.hour(-1); mountain(RUN, 1); }); }
+    $('#xp').hidden = to === 'missions'; skyRow(); levelLine(); if (to === 'home') { mission = null; rows.set(RUNS.map(r => ({ ...r, side: sideOf(r) })), run, i => { run = i; store.set('ride-pick', RUNS[i].id); home(); scene(); }); home(); if (from !== 'home' && scenic) scene(); }
+    else if (to === 'missions') { chapter = MISSIONS[mission?.id ?? next()].chapter; mission ??= MISSIONS[next()]; tabs(); if (scenic) scene(); } else { wardrobe(); $('#play').textContent = 'Done'; $('#other').hidden = true; Object.assign(orbit, { turn: .55, tilt: .10, far: 4.4 }); if (scenic) cut(() => { engine.weather(0); engine.hour(-1); mountain(RUN, 1); }); }
   }
-  function home() { const r = RUNS[run]; $('#play').textContent = r.id === 'campaign' ? 'Missions' : 'Drop in'; $('#peak').hidden = r.id !== 'heli'; if (r.id === 'heli') named(); }
+  function home() { skyRow(); const r = RUNS[run]; $('#play').textContent = r.id === 'campaign' ? 'Missions' : 'Drop in'; $('#peak').hidden = r.id !== 'heli'; if (r.id === 'heli') named(); }
   function named() { const d = peak === today(); $('#peakname').textContent = mountainName(peak); $('#peakfacts').textContent = d ? `Today’s mountain. Everybody gets this one until midnight.${daily.seed === peak && daily.best ? ` Your best is ${num(daily.best)}.` : ''}` : 'Made just now. Nobody else has seen it.'; $('#today').hidden = d; $('#share').textContent = 'Copy link'; }
   $('#reroll').addEventListener('click', () => { peak = any(); named(); scene(); }); $('#today').addEventListener('click', () => { peak = today(); named(); scene(); }); const linkTo = () => `${location.href.split('#')[0]}#mountain=${code(peak)}`;
   $('#share').addEventListener('click', async () => { const s = linkTo(); try { await navigator.clipboard.writeText(s); $('#share').textContent = 'Link copied'; } catch { prompt('Copy this link', s); } });
@@ -125,7 +129,7 @@ async function load() {
   function pause() { if (ui !== 'playing' || over) return; clear(); show('paused'); ears.quiet(); $('#title').textContent = 'Paused'; $('#play').textContent = 'Keep riding'; $('#play').hidden = false; $('#other').hidden = $('#snap').hidden = false; $('#again').hidden = false; $('#again').textContent = 'Start over'; $('#gearup').hidden = $('#peak').hidden = $('#tabs').hidden = true; $('#other').textContent = mode === FREE && !mission ? 'End this ride' : 'Leave'; say(''); $('#play').focus(); }
   function resume() { show('playing'); prev = performance.now(); canvas.focus(); }
   function finish() {
-    const o = out, m = o[O.down], score = o[O.score], before = level(), won = score > 0 || m > 30 ? earned(score, Math.max(0, m), !!track.home) : 0, far = !mission && (mode === ENDLESS || mode === FREE); let record = false, line = '', news = []; show('finished'); setTimeout(() => ears.quiet(), 900); root.dataset.page = 'home';
+    const o = out, m = o[O.down], score = o[O.score], before = level(), won = score > 0 || m > 30 ? Math.round(earned(score, Math.max(0, m), !!track.home) * (skyNow() ? 1.2 : 1)) : 0, far = !mission && (mode === ENDLESS || mode === FREE); let record = false, line = '', news = []; show('finished'); setTimeout(() => ears.quiet(), 900); root.dataset.page = 'home';
     if (mission) {
       board(); mission.goals.forEach((g, i) => { if (g.end && g.now(o, track) >= g.n) got |= 1 << i; }); const was = total(stars), id = mission.id, fresh_ = got & ~stars[id]; stars[id] |= got; store.set('ride-stars', stars); const now = total(stars); news = key.flatMap(k => GEAR[k].items.filter(i => i[2] > was && i[2] <= now).map(i => i[0])); $('#title').textContent = got & 1 ? ['', 'Done.', 'Nice.', 'Three stars.'][many(got)] : 'So close.';
       line = got & 1 ? fresh_ ? '' : 'You had these already.' : `Still to do: ${mission.goals[0].text.toLowerCase()}.`; if (news.length) line = `New in Gear: ${news.join(', ')}.`; if (got) ears.play('best'); $('#did').replaceChildren(...mission.goals.map((g, i) => el('li', g.text, got >> i & 1 ? 'done' : ''))); const last = id === MISSIONS.length - 1, open = got & 1 && !last && isOpen(stars, id + 1); $('#play').textContent = open ? 'Next mission' : 'Try again'; $('#play').dataset.next = open ? 1 : ''; $('#again').hidden = !open; $('#again').textContent = 'Again'; $('#other').textContent = 'Missions';
@@ -143,6 +147,10 @@ async function load() {
   $('#gearup').addEventListener('click', () => { ears.wake(); turn('gear'); }); $('#stop').addEventListener('click', pause); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); jukebox.hold(document.hidden); });
   const muteLabel = () => { $('#mute').textContent = ears.muted ? 'Sound off' : 'Sound on'; $('#mute').setAttribute('aria-pressed', ears.muted); }; $('#mute').addEventListener('click', () => { ears.wake(); ears.mute(!ears.muted); muteLabel(); }); muteLabel();
   function pop(a, b, bad = false, time = 1.8) { $('#trick b').textContent = a; $('#trick span').textContent = b; $('#trick').className = bad ? 'on bad' : 'on'; popup = clock + time; }
+
+  // through the rider's eyes, or from behind
+  let eyes = store.get('ride-view') === 1; const viewLabel = () => { engine.first_person(eyes ? 1 : 0); $('#view').textContent = eyes ? 'Chase camera' : 'First person'; }; viewLabel();
+  $('#view').addEventListener('click', () => { eyes = !eyes; store.set('ride-view', eyes ? 1 : 0); viewLabel(); canvas.focus(); });
 
   // -------------------------------------------------------------- photos: time stops, you walk around the rider
   let before = 'paused', sharp = 1; $('#snap').addEventListener('click', () => { before = ui; const f = Math.atan2(out[O.f], -out[O.f + 2]); Object.assign(orbit, { turn: Math.PI - f + Math.PI, tilt: .18, far: 5.2 }); sharp = view.scale; view.scale = 1; show('photo'); prev = performance.now(); $('#keep').focus(); });

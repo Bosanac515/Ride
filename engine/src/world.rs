@@ -53,7 +53,7 @@ pub struct World {
     pub decor: VecDeque<Prop>, pub lifts: VecDeque<Lift>, slalom: VecDeque<(f64, f64, f64)>, // decor: things placed by hand. slalom: stretches of trees on the trail (from, to, how wild)
     bins: Vec<[u8; 14]>, binned: Vec<i64>, kick_ring: Vec<Kicker>, kick_n: usize,
     cliffs: VecDeque<(f64, f64)>, plan: VecDeque<(f64, f64, f64, f64)>, planned: f64, last: u8, next_lift: f64, sections: u32, width: f64, rail_ids: u32,
-    pub ask_hour: f64, pub slab_props: Vec<Vec<Prop>>, pub slab_of: Vec<i64>, phase: [f64; 2],
+    pub ask_hour: f64, pub weather: u8, pub slab_props: Vec<Vec<Prop>>, pub slab_of: Vec<i64>, phase: [f64; 2],
 }
 
 // The Run, set by hand: metres down, metres right of the middle, length
@@ -69,12 +69,12 @@ impl World {
         let mut seed: u32 = 7;                                   // the same bumps as always: The Run keeps its shape
         let mut lat = vec![0.0; LAT_N]; for l in lat.iter_mut() { seed = (seed ^ (seed >> 15)).wrapping_mul(1 | seed).wrapping_add(0x6D2B79F5); *l = ((seed ^ (seed >> 14)) as f64) / 4294967296.0 * 2.0 - 1.0; }
         World { peak: Peak::new(&lat), mode: Mode::Run, seed: 0, lat, rng: Rng(1), rows: vec![Row::default(); RING], made: START as i64 - 40, kickers: VecDeque::new(), rails: VecDeque::new(), bolts: VecDeque::new(), pads: VecDeque::new(), stickers: vec![], decor: VecDeque::new(), lifts: VecDeque::new(), slalom: VecDeque::new(),
-            bins: vec![[255; 14]; 128], binned: vec![i64::MIN; 128], kick_ring: vec![Kicker::default(); 240], kick_n: 0, cliffs: VecDeque::new(), plan: VecDeque::new(), planned: 0.0, last: 99, next_lift: 0.0, sections: 0, width: 18.0, rail_ids: 0, ask_hour: -1.0, slab_props: (0..SLABS).map(|_| Vec::with_capacity(220)).collect(), slab_of: vec![i64::MIN; SLABS], phase: [0.0, 1.3] }
+            bins: vec![[255; 14]; 128], binned: vec![i64::MIN; 128], kick_ring: vec![Kicker::default(); 240], kick_n: 0, cliffs: VecDeque::new(), plan: VecDeque::new(), planned: 0.0, last: 99, next_lift: 0.0, sections: 0, weather: 0, width: 18.0, rail_ids: 0, ask_hour: -1.0, slab_props: (0..SLABS).map(|_| Vec::with_capacity(220)).collect(), slab_of: vec![i64::MIN; SLABS], phase: [0.0, 1.3] }
     }
     pub fn endless(&self) -> bool { self.mode != Mode::Run }
     /// Time of day at a place on the mountain
-    pub fn hour(&self, s: f64) -> f64 { let s = s.max(0.0); match self.mode { Mode::Run => 1.86 + 2.14 * ease(120.0, 1750.0, s), Mode::Endless => 0.12 + s / 1050.0, Mode::Jam => 4.0, Mode::Free => 0.95 + s / 2300.0, Mode::Peak => self.peak.hour, Mode::Big => 3.0 + s / 2600.0 } }
-    pub fn storm(&self, s: f64) -> f64 { if self.mode != Mode::Endless { return 0.0; } let q = (s - 2300.0).rem_euclid(4100.0); if s < 2300.0 { 0.0 } else { ease(0.0, 160.0, q) * (1.0 - ease(520.0, 760.0, q)) } }
+    pub fn hour(&self, s: f64) -> f64 { let s = s.max(0.0); if self.weather == 1 { return 4.0; } match self.mode { Mode::Run => 1.86 + 2.14 * ease(120.0, 1750.0, s), Mode::Endless => 0.12 + s / 1050.0, Mode::Jam => 4.0, Mode::Free => 0.95 + s / 2300.0, Mode::Peak => self.peak.hour, Mode::Big => 3.0 + s / 2600.0 } }
+    pub fn storm(&self, s: f64) -> f64 { if self.weather == 2 { return 0.80 + 0.14 * (s / 130.0).sin() + 0.06 * (s / 41.0).sin(); } if self.mode != Mode::Endless { return 0.0; } let q = (s - 2300.0).rem_euclid(4100.0); if s < 2300.0 { 0.0 } else { ease(0.0, 160.0, q) * (1.0 - ease(520.0, 760.0, q)) } }
     pub fn sun(&self, s: f64) -> V3 { sky::light(self.hour(s)) }
 
     pub fn reset(&mut self, mode: Mode, seed: u32) {
