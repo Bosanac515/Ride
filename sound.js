@@ -19,7 +19,7 @@ export function sound() {
     crack() { burst(2600, .09, 1, 'highpass', 900); burst(160, 1.6, 1, 'lowpass', 40); }, airbag() { burst(1800, .5, .9, 'bandpass', 400); burst(300, 1.2, .8, 'lowpass', 60); },
   };
   return {
-    wake, get muted() { return muted; }, mute(m) { muted = m; try { localStorage.setItem('ride-muted', m ? '1' : '0'); } catch { } if (ac) set(out.gain, m ? 0 : .8, .04); }, play(name, x) { if (ac && !muted) PLAY[name]?.(x); },
+    wake, audio() { wake(); return ac && { ac, out }; }, get muted() { return muted; }, mute(m) { muted = m; try { localStorage.setItem('ride-muted', m ? '1' : '0'); } catch { } if (ac) set(out.gain, m ? 0 : .8, .04); }, play(name, x) { if (ac && !muted) PLAY[name]?.(x); },
     ride({ speed = 0, slide = 0, ground = false, rail = false, near = 0, soft = 0, blades = 0, on = true }) { if (!ac) return; const s = Math.min(speed / 45, 1); set(loops.wind.g, on ? .02 + s * s * .34 : 0); set(loops.wind.f, 260 + s * 900); set(loops.carve.g, on && ground ? (.025 * s + slide * .20) * (1 - soft * .8) : 0, .05); set(loops.powder.g, on && ground ? soft * (.05 + s * .22 + slide * .20) : 0, .07); set(loops.powder.f, 620 + slide * 700); set(loops.blades.g, on ? Math.max(0, blades) * .9 : 0, .2); set(loops.carve.f, 1500 + slide * 1600); set(loops.rail.g, on && rail ? .22 : 0, .03); set(loops.rail.f, 2000 + s * 1800); set(loops.roar.g, on ? near * 1.3 : 0, .25); },
     quiet() { if (ac) for (const l of Object.values(loops)) set(l.g, 0, .1); },
   };
