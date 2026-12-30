@@ -15,7 +15,7 @@ impl Glide {
 pub struct Snap { pub p: V3, pub q: Q, pub n: V3, pub v: V3, pub edge: f64, pub crouch: f64, pub grab: f64 }
 pub fn snap(r: &Rider) -> Snap { Snap { p: r.p, q: r.q, n: r.n, v: r.v, edge: r.edge, crouch: r.crouch, grab: r.grab } }
 #[derive(Clone, Copy, Default)]
-pub struct Seen { pub s: Snap, pub air: f64, pub rail: f64, pub down: f64, pub look: f64, pub twist: f64, pub legs: f64, pub gap: f64, sink: f64, pub reach: u8 }
+pub struct Seen { pub s: Snap, pub air: f64, pub rail: f64, pub down: f64, pub look: f64, pub twist: f64, pub legs: f64, pub gap: f64, pub sink: f64, pub reach: u8 }
 impl Seen {
     pub fn new(r: &Rider) -> Seen { Seen { s: snap(r), look: 1.0, sink: r.v.y, ..Default::default() } }
     /// `a`: how far we are between the step before (`old`) and the newest one (`r`)
@@ -38,7 +38,7 @@ pub fn camera(eye: V3, target: V3, fov: f64, aspect: f64, near: f64, far: f64, s
 pub struct Rig { yaw: Glide, tilt: Glide, y: Option<Glide>, back: Glide, up: Glide, fov: Glide, roll: Glide, lift: Glide, side: Glide, pub shake: f64, swoop: f64, rear: f64, pub look_back: bool, pub pov: f64, pub head: V3 }
 /// What the camera is doing: showing the rider off, chasing, waiting at the helicopter's door, looking around for a photo, or looking back up at the line you rode
 #[derive(Clone, Copy)]
-pub enum Shot { Menu, Chair, Play, Over, Door(V3, f64), Photo(f64, f64, f64, f64), Back(V3, V3, f64) }
+pub enum Shot { Menu, Chair, Play, Over, Door(V3, f64), Photo(f64, f64, f64, f64), Back(V3, V3, f64), Fixed(V3, V3, f64, f64) }
 #[derive(Clone, Copy)]
 pub struct Look { pub dt: f64, pub clock: f64, pub aspect: f64, pub shot: Shot, pub calm: bool, pub near: f64, pub first: bool }
 impl Rig {
@@ -57,6 +57,7 @@ impl Rig {
     pub fn look(&mut self, w: &World, s: &Seen, r: &Rider, l: Look) -> Cam {
         let tall = l.aspect < 1.0; let still = if l.calm { 0.0 } else { l.clock }; let p = s.s.p; let fwd = s.s.v.flat(); let yaw = if fwd.len() > 1.0 { fwd.x.atan2(-fwd.z) } else { r.h }; let around = |a: f64, d: f64, up: f64| p + v(-(a - yaw).sin() * d, up, (a - yaw).cos() * d); let far = if w.mode == Mode::Peak { 7000.0 } else { 1600.0 }; let clear = |mut e: V3, by: f64| { e.y = e.y.max(w.height(e.x, e.z) + by); e };
         if let Shot::Photo(a, b, d, side) = l.shot { let (sb, cb) = b.sin_cos(); let aim = p + UP * 0.95; let e = clear(aim + v(a.sin() * cb * d, sb * d, a.cos() * cb * d), 0.35); return camera(e, aim, if tall { 54.0 } else { 46.0 }, l.aspect, 0.2, far, if tall { 0.0 } else { side }, if tall { side * 1.1 } else { 0.0 }, 0.0); }
+        if let Shot::Fixed(e, a, fov, side) = l.shot { return camera(e, a, if tall { fov * 1.12 } else { fov }, l.aspect, 0.12, far, if tall { 0.0 } else { side * 0.44 }, if tall { side * 0.42 } else { 0.0 }, 0.0); }
         if let Shot::Chair = l.shot {                                                  // from just ahead and to one side, looking back past the rider at the valley
             let up = heading(r.h); let right = v(-up.z, 0.0, up.x); let a = 0.75 + (l.clock * 0.16).sin() * 0.55; let e = p + (up * a.cos() - right * a.sin()) * 5.6 + UP * 1.9;                  // the outer side: the other cable's chairs never get in the way
             return camera(e, p + UP * 0.9, if tall { 62.0 } else { 52.0 }, l.aspect, 0.2, far, 0.0, 0.0, 0.0);
@@ -188,6 +189,24 @@ fn facing(s: &Seen, t: f64, way: Way, out: &mut [f32]) {
         let h = place(end); if poles { let tip_ = stay.rot(turn.rot(v(-52.0 - air * 20.0 + g * 30.0, sd * (48.0 + air * 10.0), 2.0 + air * 50.0))); set(out, 13 + k, Q::swing(v(0.0, 0.0, -1.0), tip_ - h), V3::default(), h); }
         else if fam == SIT { let tip_ = stay.rot(turn.rot(v(14.0, sd * 58.0, 4.0))); set(out, 13 + k, Q::swing(v(0.0, 0.0, -1.0), tip_ - h), V3::default(), h); } else { set(out, 13 + k, Q::default(), V3::default(), v(0.0, 0.0, -900.0)); }
     }
+}
+/// Somebody on their own two feet: walking, bending, trying things on. `b`: see shop.rs. `feet`: where each ankle is, how the boot is tipped, and which way it points. Built facing +x
+pub fn person(b: &[f64; 16], feet: &[(V3, f64, f64); 2], t: f64, emote: u8, emote_t: f64, out: &mut [f32]) {
+    let show = act(emote, emote_t, 1.0); let w = show.w; let p = v(b[0], b[1], b[2] + show.hop * w); let rp = qa(Z, b[5]) * qa(X, b[4]) * qa(Y, b[3] + show.bow * w * 0.7); let wa = p + rp.rot(WAIST - PEL);
+    let rc = rp * qa(Z, b[6] + show.turn * w) * qa(X, show.tip * w) * qa(Y, b[7] + show.bow * w * 0.3 + (t * 1.7).sin() * 0.008); let body = |j: V3| wa + rc.rot(j - WAIST);
+    set(out, 0, rp, PEL, p); set(out, 1, rc, WAIST, wa); set(out, 2, qa(Z, b[5] + b[6] + b[8]) * qa(Y, b[9] + (show.nod + show.bow * 0.7) * w), NECK, body(NECK));
+    let (th, sh, ua, fa) = ((HP - KN).len(), (KN - AN).len(), (SH - EL).len(), (EL - HA).len()); let mut legs = [(V3::default(), V3::default(), V3::default()); 2];
+    for (k, sd) in [1.0, -1.0].into_iter().enumerate() {
+        let j = |q: V3| side(q, sd); let (at, tip, yaw) = feet[k]; let hip = p + rp.rot(j(HP) - PEL); let out_ = qa(Z, yaw); let (knee, foot) = bend(hip, at, th, sh, out_.rot(v(1.0, sd * 0.10, 0.1))); legs[k] = (hip, knee, foot);
+        let thigh = if k == 0 { 7 } else { 9 }; set(out, thigh, Q::swing(j(KN) - j(HP), knee - hip), j(HP), hip); set(out, thigh + 1, Q::swing(j(AN) - j(KN), foot - knee), j(AN), foot); set(out, 11 + k, out_ * qa(Y, tip), j(AN), foot);
+    }
+    let chest = (p + rp.rot(v(1.0, 0.0, 6.0)), body(v(-1.0, 0.0, 134.0)));
+    for (k, sd) in [1.0, -1.0].into_iter().enumerate() {
+        let j = |q: V3| side(q, sd); let shoulder = body(j(SH)); let away = rc.rot(v(0.0, sd, 0.0)); let i = 10 + k * 3; let own = v(b[i], b[i + 1], b[i + 2]); let aim = match if k == 0 { show.l } else { show.r } { Some(q) => own.lerp(body(q), w), _ => own };
+        let mut hand = clear(aim, chest.0, chest.1, 18.0, away); for (hip, knee, _) in legs { hand = clear(hand, hip, knee, 11.0, away); } let (elbow, _) = bend(shoulder, hand, ua, fa, rc.rot(v(-0.75, sd * 0.42, -0.25))); let elbow = clear(elbow, chest.0, chest.1, 18.5, away); let elbow = shoulder + (elbow - shoulder).unit() * ua; let end = elbow + (hand - elbow).unit() * fa;
+        let arm = if k == 0 { 3 } else { 5 }; set(out, arm, Q::swing(j(EL) - j(SH), elbow - shoulder), j(SH), shoulder); set(out, arm + 1, Q::swing(j(HA) - j(EL), end - elbow), j(EL), elbow); set(out, 13 + k, Q::default(), V3::default(), v(0.0, 0.0, -900.0));
+    }
+    set(out, 15, Q::default(), V3::default(), V3::default());
 }
 fn sideways(s: &Seen, t: f64, way: Way, out: &mut [f32]) {                // air, rail and down go smoothly from 0 to 1, so no pose ever snaps into another
     let (c, g, look) = (s.s.crouch, s.s.grab, s.look); let e = s.s.edge * look; let wob = (t * 2.1).sin() * 0.02; let mut set = |i: usize, q: Q, from: V3, to: V3| set(out, i, q, from, to);

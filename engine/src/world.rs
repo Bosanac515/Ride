@@ -37,7 +37,7 @@ pub struct Lift { pub s0: f64, pub side: f64, pub tops: Vec<V3> }
 /// The order of the shapes in props.mesh
 pub mod shape { pub const PINE: [u8; 3] = [0, 3, 6]; pub const LARCH: u8 = 9; pub const ROCK: [u8; 3] = [10, 11, 12]; pub const ROCK_FAR: u8 = 13; pub const CABIN: u8 = 14; pub const PYLON: u8 = 15; pub const CHAIR: u8 = 16; pub const LAMP: u8 = 17; pub const FENCE: u8 = 18; pub const SNOWMAN: u8 = 19; pub const ARCH: u8 = 20; pub const FLAG_R: u8 = 21; pub const FLAG_B: u8 = 22; pub const CABLE: u8 = 23; pub const GROOMER: u8 = 24; pub const COUNT: usize = 25; pub const HELI: u8 = 26; pub const ROTOR: u8 = 27; pub const TAIL: u8 = 28;
     /// People: each has a lighter copy right after it for when they are far off. Then the things that brighten the place up
-    pub const BOARDER: u8 = 29; pub const SKIER: u8 = 31; pub const FANS: [u8; 4] = [33, 35, 37, 39]; pub const BANNER: u8 = 41; pub const HOTAIR: u8 = 42; pub const GLIDER: u8 = 43; pub const BIRD: u8 = 44; pub const PARASOL: u8 = 46; pub const BUNTING: u8 = 47; pub const SEATED: u8 = 48; pub const LAST: u8 = 49; }
+    pub const BOARDER: u8 = 29; pub const SKIER: u8 = 31; pub const FANS: [u8; 4] = [33, 35, 37, 39]; pub const BANNER: u8 = 41; pub const HOTAIR: u8 = 42; pub const GLIDER: u8 = 43; pub const BIRD: u8 = 44; pub const PARASOL: u8 = 46; pub const BUNTING: u8 = 47; pub const SEATED: u8 = 48; pub const SHOP: u8 = 50; pub const LAST: u8 = 50; }
 
 impl Rail {
     pub fn top(&self, u: f64) -> V3 {
