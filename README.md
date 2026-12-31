@@ -25,7 +25,7 @@ To put it online:
 2. Add two secrets to the Worker: `HOST_WORD` (yours, to start rooms) and `SQUAD_WORD` (your friends', to join). Make them different, and never write either one in the repository.
 3. The `routes` line in `wrangler.jsonc` serves it at `ride.bosatek.com`; the `workers.dev` address works too, for testing.
 
-Three wrong keys block an address. To lift every block, add a secret called `UNBAN` with any new value.
+Three different wrong keys block an address; typing the same wrong one again costs nothing. To lift every block, give a secret called `UNBAN` a new value.
 
 **Daily stop.** On the Workers Free plan nothing is billed; it stops until midnight UTC (on a paid plan, extra use is billed). Ride also counts its own use, warns everyone at 80% of its cap and closes the rooms at 100%. The cap is about half the free allowance, to leave room for other Workers, and it is an estimate. `DAY_REQUESTS` and `DAY_SECONDS` change it.
 

@@ -2,7 +2,7 @@
 // This code only runs for riding with friends. Two words, both set as secrets on the Worker, never written here:
 //   HOST_WORD   yours alone: lets you start a room, join one, and lift bans
 //   SQUAD_WORD  your friends': lets them join a room you started
-// Three wrong words from one address bans it. Only the owner can lift a ban (or give a new UNBAN secret a value).
+// Three different wrong words from one address bans it (typing the same wrong one again costs nothing). Only the owner can lift a ban (or give a new UNBAN secret a value).
 // One room = one Durable Object that keeps nothing and passes lines on. One "gate" object remembers sign-ins, bans and
 // how much has been used today.
 //
@@ -52,9 +52,9 @@ export default {
       const [asOwner, asFriend] = [await mark(word, 'ride-owner'), await mark(word, 'ride-friend')];
       const role = w.owner && asOwner === w.owner ? 'owner' : asFriend === w.friend ? 'friend' : null, token = hex(crypto.getRandomValues(new Uint8Array(32)));
       // the gate decides in one step, so a burst of guesses cannot slip past the count
-      const r = await gate.attempt(ip, role, role === 'owner' ? w.owner : w.friend, token, w.unban);
+      const r = await gate.attempt(ip, role, role === 'owner' ? w.owner : w.friend, token, w.unban, asFriend);
       if (r.banned) return json({ banned: true }, 403);
-      if (!role) return json({ error: 'Wrong key.', left: r.left }, 401);
+      if (!role) return json({ error: r.same ? 'Same key as before. Try another one.' : 'Wrong key.', left: r.left }, 401);
       return json({ role }, 200, { 'Set-Cookie': setCookie(url, token, KEEP) });
     }
 
@@ -83,6 +83,8 @@ export class Gate extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env); this.sql = ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS fails (ip TEXT PRIMARY KEY, n INTEGER, at INTEGER)');
+    // fingerprints of the wrong words each address has tried, so a repeat is not counted twice
+    this.sql.exec('CREATE TABLE IF NOT EXISTS tried (ip TEXT, mark TEXT, PRIMARY KEY (ip, mark))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, role TEXT, mark TEXT, at INTEGER)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS notes (k TEXT PRIMARY KEY, v TEXT)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS usage (day TEXT PRIMARY KEY, requests REAL, seconds REAL)');
@@ -98,12 +100,16 @@ export class Gate extends DurableObject {
     return this.used();
   }
   count(ip) { return this.sql.exec('SELECT n FROM fails WHERE ip = ?', ip).toArray()[0]?.n || 0; }
-  attempt(ip, role, fp, token, unban) {
+  attempt(ip, role, fp, token, unban, guess) {
     // the way back in if you ban yourself: give the UNBAN secret a new value and every ban is lifted once
-    if (unban && this.sql.exec("SELECT v FROM notes WHERE k = 'unban'").toArray()[0]?.v !== unban) { this.sql.exec('DELETE FROM fails'); this.sql.exec("INSERT OR REPLACE INTO notes VALUES ('unban', ?)", unban); }
+    if (unban && this.sql.exec("SELECT v FROM notes WHERE k = 'unban'").toArray()[0]?.v !== unban) { this.sql.exec('DELETE FROM fails'); this.sql.exec('DELETE FROM tried'); this.sql.exec("INSERT OR REPLACE INTO notes VALUES ('unban', ?)", unban); }
     const n = this.count(ip); if (n >= STRIKES) return { banned: true };
-    if (!role) { this.sql.exec('INSERT OR REPLACE INTO fails VALUES (?, ?, ?)', ip, n + 1, Date.now()); return n + 1 >= STRIKES ? { banned: true } : { left: STRIKES - n - 1 }; }
-    this.sql.exec('DELETE FROM fails WHERE ip = ?', ip); this.sql.exec('DELETE FROM sessions WHERE at < ?', Date.now() - KEEP * 1000);
+    if (!role) {
+      if (this.sql.exec('SELECT 1 FROM tried WHERE ip = ? AND mark = ?', ip, guess).toArray().length) return { same: true, left: STRIKES - n };
+      this.sql.exec('INSERT INTO tried VALUES (?, ?)', ip, guess); this.sql.exec('INSERT OR REPLACE INTO fails VALUES (?, ?, ?)', ip, n + 1, Date.now());
+      return n + 1 >= STRIKES ? { banned: true } : { left: STRIKES - n - 1 };
+    }
+    this.lift(ip); this.sql.exec('DELETE FROM sessions WHERE at < ?', Date.now() - KEEP * 1000);
     this.sql.exec('INSERT INTO sessions VALUES (?, ?, ?, ?)', token, role, fp, Date.now()); return {};
   }
   who(token, ip, w) {
@@ -114,7 +120,7 @@ export class Gate extends DurableObject {
   }
   forget(token) { this.sql.exec('DELETE FROM sessions WHERE token = ?', token); }
   bans() { return this.sql.exec('SELECT ip, at FROM fails WHERE n >= ? ORDER BY at DESC LIMIT 100', STRIKES).toArray(); }
-  lift(ip) { this.sql.exec('DELETE FROM fails WHERE ip = ?', ip); }
+  lift(ip) { this.sql.exec('DELETE FROM fails WHERE ip = ?', ip); this.sql.exec('DELETE FROM tried WHERE ip = ?', ip); }
 }
 
 // A room passes each line on to everybody else, with who it came from in front: "who<TAB>json"
