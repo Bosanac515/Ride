@@ -23,7 +23,7 @@ To put it online:
 
 1. In the Cloudflare dashboard, create a Worker by importing this repository. `npx wrangler deploy` is the deploy command.
 2. Add two secrets to the Worker: `HOST_WORD` (yours, to start rooms) and `SQUAD_WORD` (your friends', to join). Make them different, and never write either one in the repository.
-3. Try it at the `workers.dev` address. Once it is right, move `ride.bosatek.com` over: remove the DNS record that points at GitHub Pages and uncomment `routes` in `wrangler.jsonc`.
+3. The `routes` line in `wrangler.jsonc` serves it at `ride.bosatek.com`; the `workers.dev` address works too, for testing.
 
 Three wrong keys block an address. To lift every block, add a secret called `UNBAN` with any new value.
 
