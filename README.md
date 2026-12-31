@@ -29,7 +29,7 @@ Three wrong keys block an address. To lift every block, add a secret called `UNB
 
 **Daily stop.** On the Workers Free plan nothing is billed; it stops until midnight UTC (on a paid plan, extra use is billed). Ride also counts its own use, warns everyone at 80% of its cap and closes the rooms at 100%. The cap is about half the free allowance, to leave room for other Workers, and it is an estimate. `DAY_REQUESTS` and `DAY_SECONDS` change it.
 
-**Voice** goes straight from computer to computer (WebRTC), so riders who turn it on can see each other's internet address. There is no relay server, so a few strict networks will not connect.
+**Voice** goes straight from computer to computer (WebRTC), so riders who turn it on can see each other's internet address. There is no relay server, so a few strict networks will not connect. The Friends screen lets each rider pick a microphone and test it (four seconds recorded and played back, never sent).
 
 ## Recordings
 

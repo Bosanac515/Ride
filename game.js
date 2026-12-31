@@ -1,16 +1,16 @@
 // The page around the mountain: menus, missions, gear, keys and touch, the score, and keeping it smooth. The riding happens in the Rust engine, the drawing in draw.js.
-import { clamp } from './gl.js?v=715e1971';
-import { loadEngine, O } from './engine.js?v=715e1971';
-import { renderer } from './draw.js?v=715e1971';
-import { sound } from './sound.js?v=715e1971';
-import { music, SONGS } from './music.js?v=715e1971';
-import { ghosts } from './ghost.js?v=715e1971';
-import { shopfront } from './shop.js?v=715e1971';
-import { school as schoolOf, AFTER } from './lesson.js?v=715e1971';
-import { GEAR, key, plain, look } from './gear.js?v=715e1971';
-import { online } from './online.js?v=715e1971';
-import { RIDES, STYLES, SKILLS, EMOTES, need, levelOf, earned, statsOf, skillBits, shown as rideLook } from './rides.js?v=715e1971';
-import { RUN, ENDLESS, JAM, FREE, PEAK, BIG, CHAPTERS, MISSIONS, watch, isOpen, total, trick, trickName, mountainName, today } from './campaign.js?v=715e1971';
+import { clamp } from './gl.js?v=68b4a4fe';
+import { loadEngine, O } from './engine.js?v=68b4a4fe';
+import { renderer } from './draw.js?v=68b4a4fe';
+import { sound } from './sound.js?v=68b4a4fe';
+import { music, SONGS } from './music.js?v=68b4a4fe';
+import { ghosts } from './ghost.js?v=68b4a4fe';
+import { shopfront } from './shop.js?v=68b4a4fe';
+import { school as schoolOf, AFTER } from './lesson.js?v=68b4a4fe';
+import { GEAR, key, plain, look } from './gear.js?v=68b4a4fe';
+import { online } from './online.js?v=68b4a4fe';
+import { RIDES, STYLES, SKILLS, EMOTES, need, levelOf, earned, statsOf, skillBits, shown as rideLook } from './rides.js?v=68b4a4fe';
+import { RUN, ENDLESS, JAM, FREE, PEAK, BIG, CHAPTERS, MISSIONS, watch, isOpen, total, trick, trickName, mountainName, today } from './campaign.js?v=68b4a4fe';
 const $ = s => document.querySelector(s), root = document.documentElement, canvas = $('#gl'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches;
 const NAMES = ['Outpost', 'Redactor', 'Augur', 'Ironkeep', 'Loft Lab', 'The Office', 'Snowboard Club', 'Hacking Club'], END = 2840, UI = { menu: 0, playing: 1, paused: 2, finished: 3, photo: 4, shop: 5 };
 const EV = { trick: 1, show: 23, land: 2, crash: 3, air: 4, rail: 5, bolt: 6, sticker: 7, pad: 8, close: 9, snowman: 10, done: 11, caught: 12, time: 13, pop: 14, drop: 15, crack: 16, safe: 17, airbag: 18, jump: 19, lost: 20, carve: 21, skill: 22, shove: 24, downed: 25, hit: 26, out: 27, miss: 28, bump: 29, step: 30, buckle: 31, spray: 32, rack: 33, arrive: 34, rock: 35, ball: 36 };

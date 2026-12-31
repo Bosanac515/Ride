@@ -1,6 +1,6 @@
-// Every sound is made on the spot: no files to download. A few seconds of snow, air, steel, wood, plastic and crowd are worked out once, just after the first click, on a thread of their own (samples.js?v=715e1971).
+// Every sound is made on the spot: no files to download. A few seconds of snow, air, steel, wood, plastic and crowd are worked out once, just after the first click, on a thread of their own (samples.js?v=68b4a4fe).
 // After that it is mixing: louder, brighter, wider and more echoing with what you are doing.
-import { SAMPLES } from './samples.js?v=715e1971';
+import { SAMPLES } from './samples.js?v=68b4a4fe';
 const SCALE = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24], R = Math.random;           // minor pentatonic: any two notes sound fine together
 export function sound() {
   let ac = null, out, hits, dry, wet, hall, loops = {}, tunes = {}, muted = false, run = 0, runAt = 0, inside = false, clack = 0, ring = 0, stepAt = 0; const bank = {}, irs = {}; try { muted = localStorage.getItem('ride-muted') === '1'; } catch { }
@@ -9,10 +9,10 @@ export function sound() {
   function keep(name, i, parts) { const b = ac.createBuffer(parts.length, parts[0].length, ac.sampleRate); parts.forEach((p, k) => b.copyToChannel(p, k)); if (name === 'hill' || name === 'room') { irs[name] = b; if (inside === (name === 'room')) hall.buffer = b; return; } (bank[name] ??= [])[i] = b; if (Object.values(LOOPS).some(l => l[0] === name)) start(name); }
   const ALL = ['air', 'groomed', 'powder', 'crumble', 'crunch', 'cloth', 'thud', 'steel', 'hill', 'snap', 'spray', 'pipe', 'plank', 'ratchet', 'zip', 'room', 'claps', 'bells'].flatMap(n => Array.from({ length: SAMPLES[n] }, (_, i) => [n, i]));
   /// Without a worker: here on the page, one small piece at a time
-  function slowly(list, pause = 30) { import('./samples.js?v=715e1971').then(({ make }) => { const next = () => { const q = list.shift(); if (!q) return; keep(...q, make(q[0], ac.sampleRate)); setTimeout(next, pause); }; next(); }); }
+  function slowly(list, pause = 30) { import('./samples.js?v=68b4a4fe').then(({ make }) => { const next = () => { const q = list.shift(); if (!q) return; keep(...q, make(q[0], ac.sampleRate)); setTimeout(next, pause); }; next(); }); }
   function wake() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; } const AC = self.AudioContext || self.webkitAudioContext; if (!AC) return; ac = new AC(); const squash = ac.createDynamicsCompressor(); squash.threshold.value = -16; squash.ratio.value = 5; squash.attack.value = .004; squash.release.value = .18; out = ac.createGain(); out.gain.value = muted ? 0 : .8; out.connect(squash).connect(ac.destination); hits = ac.createGain(); hits.gain.value = 2.2; dry = ac.createGain(); dry.gain.value = 1; hits.connect(out); dry.connect(out); wet = ac.createGain(); wet.gain.value = 1; hall = ac.createConvolver(); wet.connect(hall).connect(out);
-    if (ac.startRendering) return; fetchPeople(); const left = [...ALL]; try { const w = new Worker('./samples.js?v=715e1971', { type: 'module' }); w.onmessage = ({ data: { name, i, parts } }) => { keep(name, i, parts); left.shift(); if (!left.length) w.terminate(); }; w.onerror = () => { w.terminate(); slowly(left); }; w.postMessage({ sr: ac.sampleRate, list: ALL }); } catch { slowly(left); }
+    if (ac.startRendering) return; fetchPeople(); const left = [...ALL]; try { const w = new Worker('./samples.js?v=68b4a4fe', { type: 'module' }); w.onmessage = ({ data: { name, i, parts } }) => { keep(name, i, parts); left.shift(); if (!left.length) w.terminate(); }; w.onerror = () => { w.terminate(); slowly(left); }; w.postMessage({ sr: ac.sampleRate, list: ALL }); } catch { slowly(left); }
   }
   /// The sounds that never stop, only get louder and quieter. Each is one of the long samples through a filter of its own
   const LOOPS = { wind: ['air', 'bandpass', 400, .5], howl: ['air', 'bandpass', 760, 2.2], flap: ['air', 'lowpass', 210, .8], roar: ['air', 'lowpass', 120, .8], blades: ['air', 'lowpass', 210, 1.2], edge: ['groomed', 'lowpass', 4200, .1], powder: ['powder', 'lowpass', 1800, .1], tumble: ['crumble', 'lowpass', 620, .6], rail: ['steel', 'lowpass', 5200, .4], ball: ['crumble', 'lowpass', 700, .5] };
@@ -29,7 +29,7 @@ export function sound() {
   }
   /// Real people cheering, recorded: fetched once the sound is awake, and played with the end faded away. Both are free for any use (see README)
   const people = {}; let cheered = 0;
-  function fetchPeople() { for (const [name, file] of [['small', './cheer-small.mp3?v=715e1971'], ['big', './cheer-big.mp3?v=715e1971']]) fetch(file).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(a => ac.decodeAudioData(a)).then(b => { people[name] = b; }).catch(() => { }); }          // without them there are still the bells
+  function fetchPeople() { for (const [name, file] of [['small', './cheer-small.mp3?v=68b4a4fe'], ['big', './cheer-big.mp3?v=68b4a4fe']]) fetch(file).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(a => ac.decodeAudioData(a)).then(b => { people[name] = b; }).catch(() => { }); }          // without them there are still the bells
   function yell(name, vol, { rate = 1, pan = 0, far = .2, low = 0 } = {}) {
     const b = people[name]; if (!b) return false; const t = ac.currentTime, s = ac.createBufferSource(), g = ac.createGain(), len = b.duration / rate; let end = s; s.buffer = b; s.playbackRate.value = rate;
     if (low) { const k = ac.createBiquadFilter(); k.type = 'lowpass'; k.frequency.value = low; end = end.connect(k); }
@@ -63,7 +63,7 @@ export function sound() {
     page() { shot('cloth', .20, { rate: 1.5 }); note(19, 0, .06, .05, 0); }, equip() { shot('zip', .30, { rate: 1.05 }); shot('cloth', .45, { at: .05 }); note(12, .05, .28, .09); note(19, .12, .36, .09); }, tune() { shot('ratchet', .45, { rate: 1.2 }); note(12, .08, .3, .11); note(16, .15, .4, .11); },
   };
   return {
-    wake, audio() { wake(); return ac && { ac, out }; }, get muted() { return muted; }, mute(m) { muted = m; try { localStorage.setItem('ride-muted', m ? '1' : '0'); } catch { } if (ac) set(out.gain, m ? 0 : .8, .04); }, play(name, x) { if (ac && !muted) PLAY[name]?.(x); }, get names() { return Object.keys(PLAY); }, async finish() { const { make } = await import('./samples.js?v=715e1971'); for (const [n, i] of ALL) keep(n, i, make(n, ac.sampleRate)); }, get ready() { return Object.values(bank).reduce((a, l) => a + l.filter(Boolean).length, 0) + Object.keys(irs).length === ALL.length; },
+    wake, audio() { wake(); return ac && { ac, out }; }, get muted() { return muted; }, mute(m) { muted = m; try { localStorage.setItem('ride-muted', m ? '1' : '0'); } catch { } if (ac) set(out.gain, m ? 0 : .8, .04); }, play(name, x) { if (ac && !muted) PLAY[name]?.(x); }, get names() { return Object.keys(PLAY); }, async finish() { const { make } = await import('./samples.js?v=68b4a4fe'); for (const [n, i] of ALL) keep(n, i, make(n, ac.sampleRate)); }, get ready() { return Object.values(bank).reduce((a, l) => a + l.filter(Boolean).length, 0) + Object.keys(irs).length === ALL.length; },
     /// Indoors the echo is short and close; outside it comes back off the other side of the valley
     room(on) { if (on === inside) return; inside = on; if (ac && irs[on ? 'room' : 'hill']) hall.buffer = irs[on ? 'room' : 'hill']; },
     ride({ speed = 0, slide = 0, edge = 0, ground = false, rail = false, near = 0, soft = 0, blades = 0, storm = 0, crowd = 0, lift = false, wing = false, high = 0, roll = 0, on = true }) {

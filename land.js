@@ -1,5 +1,5 @@
 // The open mountain for Heli Drop: square tiles that are fine up close and coarse far away, a patch of snow around the rider that really gets pressed down, the line you rode, and cloth.
-import { O } from './engine.js?v=715e1971';
+import { O } from './engine.js?v=68b4a4fe';
 const V = 33, SLOT = V * V * 16, SLOTS = 700, N = 192, M = 1024, L = 1024, REACH = 4.7, LINE = 6000;
 const GROUND = `float woods(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); vec4 h = fract(sin(vec4(0., 1., 57., 58.) + i.x + i.y*57.)*437.585); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
 uniform sampler2D S, R, D, Cut; uniform vec4 at, LA, LB, LW; uniform vec2 eye2; uniform float ey; in vec3 P, N, W; in vec2 q; in vec4 F; in float lit, wood; out vec4 o;

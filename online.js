@@ -1,9 +1,9 @@
 // Riding with friends. Talks to worker/worker.js, which only passes lines between the riders in a room: every
 // game runs on its own computer and tells the others where its rider is. On a host with no server (plain static
 // files) `check` finds nothing and none of this shows.
-import { voice } from './voice.js?v=715e1971';
-import { plain, look } from './gear.js?v=715e1971';
-import { RIDES, shown as rideLook } from './rides.js?v=715e1971';
+import { voice } from './voice.js?v=68b4a4fe';
+import { plain, look } from './gear.js?v=68b4a4fe';
+import { RIDES, shown as rideLook } from './rides.js?v=68b4a4fe';
 
 const LANES = [0, -2.4, 2.4, -4.8, 4.8, -7], NUMBERS = 32, LOW = .8;
 export const MEETS = [{ id: 'run', name: 'Race down The Run' }, { id: 'free', name: 'Free ride' }, { id: 'heli', name: 'Heli drop' }];
@@ -137,6 +137,7 @@ export function online({ $, el, store, engine, view, ears, mine, onGo, onChange 
         const [l, i] = field('Room code', { type: 'text', maxLength: 4, value: code || invite }, i => go(i.value)), go = v => { if (/^[A-Za-z]{4}$/.test(v)) join('join', v.toUpperCase()); else { err = 'A code is four letters.'; draw(); } };
         parts.push(l, button('Join', () => go(i.value), role !== 'owner'));
         if (role === 'owner') { parts.push(button('Blocked addresses', () => lift())); if (bans) { if (!bans.length) say('Nobody is blocked.'); for (const b of bans) parts.push(button(`Unblock ${b.ip}`, () => lift(b.ip))); } }
+        parts.push(talk.panel);
         parts.push(button('Forget my key', async () => { try { await ask('lock', {}); } catch { /* offline */ } role = null; draw(); }));
       } else {
         const h = el('p', '', 'code'); h.append(el('span', 'Room'), el('b', code)); parts.push(h);
@@ -149,7 +150,7 @@ export function online({ $, el, store, engine, view, ears, mine, onGo, onChange 
         } else say('Waiting for the host to start.');
         parts.push(button(!talk.on ? 'Turn on voice chat' : talk.muted ? 'Unmute my mic' : 'Mute my mic', () => talk.toggle(), !talk.on));
         if (talk.on) parts.push(button('Leave voice chat', () => talk.off())); else say('Friends who also turn it on can hear you, louder the closer you ride. Calls go straight between computers, so you can see each other’s internet address.');
-        parts.push(button('Leave the room', () => { leave(); draw(); onChange(); }));
+        parts.push(talk.panel, button('Leave the room', () => { leave(); draw(); onChange(); }));
       }
     }
     if (role && !banned) say(used >= 1 ? `Used up for today. Back at ${back()}.` : `${Math.round(used * 100)}% of today’s online allowance used.`, used >= LOW ? 'bad' : '');

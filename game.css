@@ -126,3 +126,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 /* short screens: the friends panel scrolls, the title and Back stay put */
 .menu[data-page=friends] #menu>#online{flex:0 1 auto;min-height:96px;overflow-y:auto;scrollbar-width:thin}#online>*{flex:none}
 @media (max-height:620px){.menu[data-page=friends] #online{gap:6px}.menu[data-page=friends] #online .code b{font-size:30px}.menu[data-page=friends] #online button{padding:8px 14px}}
+/* which mic, and trying it */
+#online .mics{display:flex;flex-direction:column;align-items:flex-start;gap:8px}#online .mics p{font-size:15px}#online .mics p:empty{display:none}
+#online select{font:600 16px/1.2 SG,system-ui,sans-serif;color:var(--bone);background:#0b1322;border:2px solid #ffffff33;border-radius:10px;padding:9px 10px;width:min(300px,80vw)}#online select:focus{border-color:#ffd58c;outline:0}
+#online .meter{display:block;width:min(300px,80vw);height:10px;border-radius:99px;background:#0b132299;overflow:hidden}#online .meter[hidden]{display:none}#online .meter u{display:block;height:100%;background:#5ef0c8;transform-origin:left;transform:scaleX(0)}

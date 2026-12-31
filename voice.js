@@ -6,7 +6,59 @@ const NEAR = 6, FAR = 70;                                                       
 
 export function voice({ ears, send, me, changed, failed }) {
   const calls = new Map(), willing = new Set();
-  let mic = null, muted = false, asking = false;
+  let mic = null, muted = false, asking = false, testing = false, pick = '';
+  try { pick = localStorage.getItem('ride-mic') ?? ''; } catch { /* no storage: the default mic */ }
+
+  // the microphone you chose, or the browser's own choice if that one has been unplugged
+  async function open() {
+    const clean = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+    if (pick) try { return await navigator.mediaDevices.getUserMedia({ audio: { ...clean, deviceId: { exact: pick } } }); } catch (e) { if (!['OverconstrainedError', 'NotFoundError'].includes(e.name)) throw e; }
+    return navigator.mediaDevices.getUserMedia({ audio: clean });
+  }
+  // a mic pulled out in the middle of a call: carry on with whatever is left
+  function keep(stream) { mic = stream; for (const t of mic.getAudioTracks()) { t.enabled = !muted; t.onended = () => swap(); } }
+  /// Another mic while calls are up: put the new one in every call without hanging up
+  async function swap() {
+    if (!mic) return; const old = mic;
+    try { const got = await open(); if (mic !== old) { for (const t of got.getTracks()) t.stop(); return; } keep(got); } catch { failed(null); return; }
+    const track = mic.getAudioTracks()[0]; for (const { pc } of calls.values()) for (const s of pc.getSenders()) if (s.track?.kind === 'audio') await s.replaceTrack(track).catch(() => { });
+    for (const t of old.getTracks()) t.stop();
+  }
+
+  // ------------------------------------------------------------ which mic, and a way to hear yourself
+  const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+  const panel = make('div', 'mics'), label = make('label', 'field'), list = make('select'), tryIt = make('button', '', 'Test mic'), meter = make('i', 'meter'), bar = make('u'), note = make('p');
+  label.append(make('span', '', 'Microphone'), list); meter.append(bar); meter.hidden = true; tryIt.type = 'button'; panel.append(label, tryIt, meter, note);
+  // the names of mics are only given out once you have allowed one
+  async function refresh() {
+    let found = []; try { found = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.deviceId && d.label && !['default', 'communications'].includes(d.deviceId)); } catch { /* none to list */ }
+    list.replaceChildren(new Option('Computer’s default', ''), ...found.map(d => new Option(d.label, d.deviceId))); list.value = found.some(d => d.deviceId === pick) ? pick : '';
+  }
+  list.addEventListener('keydown', e => e.stopPropagation());
+  list.addEventListener('change', () => { pick = list.value; try { localStorage.setItem('ride-mic', pick); } catch { } note.textContent = ''; swap(); });
+  navigator.mediaDevices?.addEventListener('devicechange', refresh); refresh();
+  /// Four seconds of you, with a level bar, then played back. Nothing leaves this computer
+  async function test() {
+    if (testing) return; testing = true; tryIt.disabled = true; note.textContent = ''; ears.wake();
+    const over = say => { testing = false; tryIt.disabled = false; tryIt.textContent = 'Test mic'; meter.hidden = true; note.textContent = say; };
+    let stream;
+    try { if (mic) { const t = mic.getAudioTracks()[0].clone(); t.enabled = true; stream = new MediaStream([t]); } else stream = await open(); } catch { return over('No microphone, or it was not allowed.'); }
+    refresh();
+    try {
+      const { ac } = ears.audio(), src = ac.createMediaStreamSource(stream), an = ac.createAnalyser(), wave = new Float32Array(an.fftSize = 8192), rec = new MediaRecorder(stream), parts = []; src.connect(an);
+      let peak = 0; const watch = setInterval(() => { an.getFloatTimeDomainData(wave); let sum = 0; for (const v of wave) sum += v * v; const loud = Math.sqrt(sum / wave.length); peak = Math.max(peak, loud); bar.style.transform = `scaleX(${Math.min(1, loud * 6).toFixed(3)})`; }, 50);
+      rec.ondataavailable = e => parts.push(e.data);
+      rec.onstop = () => {
+        clearInterval(watch); src.disconnect(); for (const t of stream.getTracks()) t.stop();
+        // a slow computer may miss a short sound on the bar, so it is always played back: your ears decide
+        const quiet = peak < .005 ? 'Very quiet. If you heard nothing, try another mic or check it is not muted.' : 'That is how friends hear you.';
+        const url = URL.createObjectURL(new Blob(parts, { type: rec.mimeType })), back = new Audio(url), end = say => { URL.revokeObjectURL(url); over(say); };
+        tryIt.textContent = 'Playing it back…'; meter.hidden = true; back.onended = () => end(quiet); back.onerror = () => end('Your mic works, but this browser could not play it back.'); back.play().catch(back.onerror);
+      };
+      tryIt.textContent = 'Speak now…'; meter.hidden = false; rec.start(); setTimeout(() => rec.stop(), 4000);
+    } catch { for (const t of stream.getTracks()) t.stop(); over('This browser cannot test the mic.'); }
+  }
+  tryIt.addEventListener('click', test);
 
   function drop(id) { const c = calls.get(id); if (!c) return; calls.delete(id); c.pc.close(); c.src?.disconnect(); c.gain?.disconnect(); c.pan?.disconnect(); if (c.el) c.el.srcObject = null; }
   function call(id) {
@@ -42,7 +94,7 @@ export function voice({ ears, send, me, changed, failed }) {
   async function toggle() {
     if (mic) { muted = !muted; for (const t of mic.getAudioTracks()) t.enabled = !muted; return changed(); }
     if (asking || !me()) return; asking = true; ears.wake();
-    try { const got = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); if (me()) { mic = got; muted = false; send({ t: 'v', on: 1 }); } else for (const t of got.getTracks()) t.stop(); }
+    try { const got = await open(); if (me()) { muted = false; keep(got); send({ t: 'v', on: 1 }); refresh(); } else for (const t of got.getTracks()) t.stop(); }
     catch { failed(null); }
     asking = false; changed();
   }
@@ -57,7 +109,7 @@ export function voice({ ears, send, me, changed, failed }) {
       const now = c.gain.context.currentTime; c.gain.gain.setTargetAtTime(level * 1.4, now, .08); c.pan.pan.setTargetAtTime(side, now, .08);
     }
   }
-  return { toggle, off, hear, gone, place, announce: () => { if (mic) send({ t: 'v', on: 1 }); }, forget: () => { off(); willing.clear(); }, get on() { return !!mic; }, get muted() { return muted; },
+  return { toggle, off, hear, gone, place, panel, announce: () => { if (mic) send({ t: 'v', on: 1 }); }, forget: () => { off(); willing.clear(); }, get on() { return !!mic; }, get muted() { return muted; },
     /// for tests: how loud each call is being played, and whether it is through
-    get calls() { return [...calls].map(([id, c]) => ({ id, state: c.pc.connectionState, level: c.level, side: c.side })); } };
+    get calls() { return [...calls].map(([id, c]) => ({ id, state: c.pc.connectionState, level: c.level, side: c.side, sending: c.pc.getSenders()[0]?.track?.label, live: c.pc.getSenders()[0]?.track?.readyState })); } };
 }

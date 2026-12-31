@@ -1,7 +1,7 @@
 // Draws the mountain. Everything arrives from the engine measured from the eye. The picture is drawn into a buffer whose size can change from one frame to the next without a hitch.
-import { clamp, mul, open, program, unzip, picture, texture, columns, mesh, loadBoard, loadHouse } from './gl.js?v=715e1971';
-import { O } from './engine.js?v=715e1971';
-import { open as openLand } from './land.js?v=715e1971';
+import { clamp, mul, open, program, unzip, picture, texture, columns, mesh, loadBoard, loadHouse } from './gl.js?v=68b4a4fe';
+import { O } from './engine.js?v=68b4a4fe';
+import { open as openLand } from './land.js?v=68b4a4fe';
 const SLABS = 12, COLS = 95, ROWS = 64, PW = 512, PH = 192, MIPS = 6, LAMPS = 10, RAILS = 14, SHAPES = 52;
 const SLOTS = Array.from({ length: 8 }, (_, k) => [852 + 288 * (k % 2), 4 + 288 * (k >> 1)]);                    // where each sticker sits in board.webp
 
@@ -29,7 +29,7 @@ export async function renderer(canvas, engine, { touch = false } = {}) {
   const layout = (list, stride) => list.forEach(([i, n, type, norm, at, div]) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, type, norm, stride, at); if (div) gl.vertexAttribDivisor(i, div); });
   const vaoOf = f => { const v = gl.createVertexArray(); gl.bindVertexArray(v); f(); gl.bindVertexArray(null); return v; }, nothing = gl.createVertexArray();
   const world = new Float32Array(16 + 32 + LAMPS * 4 + 16), worldBuf = buffer(gl.UNIFORM_BUFFER, world.byteLength, gl.DYNAMIC_DRAW); gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, worldBuf);
-  const [board, propBytes, riderBytes, rangeBmp] = await Promise.all([loadBoard(gl, './'), unzip('props.mesh?v=715e1971'), unzip('rider.mesh?v=715e1971'), picture('range.webp?v=715e1971')]); let house = null;
+  const [board, propBytes, riderBytes, rangeBmp] = await Promise.all([loadBoard(gl, './'), unzip('props.mesh?v=68b4a4fe'), unzip('rider.mesh?v=68b4a4fe'), picture('range.webp?v=68b4a4fe')]); let house = null;
 
   // -------------------------------------------------------------- snow
   const grain = (() => {                               // one small tiling picture: wind ripples (which way they face), how deep, and a sparkle for every grain
@@ -138,9 +138,9 @@ export async function renderer(canvas, engine, { touch = false } = {}) {
     void main(){ if (tint.a > 0.) { o = vec4(tint.rgb*tint.a, tint.a); return; } vec3 n = normalize(N), v = -normalize(P), a = C*mix(vec3(1), trim, G); float nv = max(dot(n, v), 0.), rim = pow(1. - nv, 3.), k = max(dot(n, L), 0.); vec3 sky = mix(K[6].xyz*1.1, K[5].xyz, n.y*.5 + .5), c = a*(SUN*k*1.4*mix(A, 1., .5) + sky*1.8*A + W*1.6) + (a*1.3 + .02)*rim*(sky*.9 + SUN*max(dot(-v, L), 0.)*1.2)*A + shine(reflect(-v, n), .4)*(.02 + .12*pow(1. - nv, 5.))*A; o = vec4(tone(c), 0.); }`);
   const clothBuf = buffer(gl.ARRAY_BUFFER, 216 * 32, gl.STREAM_DRAW), clothVao = vaoOf(() => { gl.bindBuffer(gl.ARRAY_BUFFER, clothBuf); layout([[0, 3, gl.FLOAT, false, 0], [1, 3, gl.FLOAT, false, 12], [2, 2, gl.FLOAT, false, 24]], 32); }), cloth = prog(`layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 u; out vec3 N, P, W; out vec2 t; void main(){ P = p; N = n; t = u; W = warm(p, n); gl_Position = VP*vec4(p, 1); }`, `uniform vec3 a1, a2; uniform float cape; in vec3 N, P, W; in vec2 t; out vec4 o;
     void main(){ vec3 n = normalize(N), v = -normalize(P); float d = dot(n, v); if (d < 0.) n = -n; float s = cape > .5 ? max(smoothstep(.84, .85, t.x), max(smoothstep(.08, .07, t.y), smoothstep(.92, .93, t.y))) : step(.5, fract(t.x*4.5)); vec3 a = mix(a1, a2, s), sky = mix(K[6].xyz, K[5].xyz, n.y*.5 + .5); float back = max(dot(-n, L), 0.); vec3 c = a*(SUN*(max(dot(n, L), 0.)*1.35 + back*.35) + sky*1.5 + W*1.5) + (a + .02)*pow(1. - abs(d), 3.)*sky*.7; o = vec4(tone(c), 0.); }`);
-  let gear = null, asked_ = false, dress = null, rides = null, askedRides = false; const needRides = () => { if (!askedRides) { askedRides = true; unzip('rides.mesh?v=715e1971').then(b => { const m = models(b); rides = { shapes: m.shapes, vao: modelVao(m) }; }, () => { askedRides = false; }); } };
+  let gear = null, asked_ = false, dress = null, rides = null, askedRides = false; const needRides = () => { if (!askedRides) { askedRides = true; unzip('rides.mesh?v=68b4a4fe').then(b => { const m = models(b); rides = { shapes: m.shapes, vao: modelVao(m) }; }, () => { askedRides = false; }); } };
   const RIDE = ['skis', 'park', 'fat', 'mini', 'pole', 'mono', 'skwal', 'scoot', 'bike', 'trike', 'skibob', 'sit', 'rigger', 'airboard', 'rope'], STILL = new Float32Array([0, 0, 0, 1, 0, 0, 0, 0]), STUCK = [new Float32Array([-.7071, 0, 0, .7071, 21, 42, 5, 0, -.7071, 0, 0, .7071, -21, 42, 5, 0]), new Float32Array([-.7071, 0, 0, .7071, 46, 20, 5, 0, -.7071, 0, 0, .7071, -46, 20, 5, 0])];                     // poles laid beside whatever they belong to
-  const needGear = () => { if (!asked_) { asked_ = true; unzip('gear.mesh?v=715e1971').then(b => { const m = models(b); gear = { shapes: m.shapes, vao: modelVao(m) }; }, () => { }); } };
+  const needGear = () => { if (!asked_) { asked_ = true; unzip('gear.mesh?v=68b4a4fe').then(b => { const m = models(b); gear = { shapes: m.shapes, vao: modelVao(m) }; }, () => { }); } };
   const { vao: deckVao, nDeck, nStick, nAll, place } = board.parts, stuck = Array(8).fill(0), KK = new Float32Array(32), shadeV = new Float32Array(16);
   const across = ([x, y, z, w]) => [(x + y) * Math.SQRT1_2, (y - x) * Math.SQRT1_2, (z + w) * Math.SQRT1_2, (w - z) * Math.SQRT1_2];      // a quarter turn about the rider's own up
   // `who`: somebody else on the mountain, with their own place, pose, clothes and ride. Without it, you (or your ghost)

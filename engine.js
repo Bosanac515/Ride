@@ -1,6 +1,6 @@
 // The Rust engine (engine/, built to ride.wasm) and the numbers it shares with the page.
 const PLACES = ['out', 'bones', 'inst', 'dust', 'trail', 'halos', 'events', 'corners', 'paint', 'rail', 'pads', 'tiles', 'tile', 'ground', 'map', 'line', 'cloth', 'foes', 'fine', 'net'];
-export async function loadEngine(url = 'ride.wasm?v=715e1971') {
+export async function loadEngine(url = 'ride.wasm?v=68b4a4fe') {
   const r = fetch(url); let made; try { made = await WebAssembly.instantiateStreaming(r, {}); } catch { made = await WebAssembly.instantiate(await (await fetch(url)).arrayBuffer(), {}); }      // some servers send the wrong file type
   const x = made.instance.exports; let buffer = null, views = {};
   // A view of some of the engine's memory. Made again only when the engine moved it

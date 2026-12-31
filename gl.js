@@ -111,7 +111,7 @@ export const ENV = `vec3 env(vec3 d, float r){                 // what shiny thi
   y = d.y - .10 - .12*sin(d.x*2.3 - .6); c += vec3(.36,.28,.95)*exp(-y*y/(w*w))*(.40 - r*.2); c += vec3(1.,.97,.9)*smoothstep(.93 - r*.55, .99 + r*.02, dot(d, normalize(vec3(-.45,.62,.64))))*(2.6 - r*2.2);
   return c + vec3(.5,.75,1.)*smoothstep(.80 - r*.4, .98, dot(d, normalize(vec3(.92,.12,.30))))*(1.1 - r*.6); }`;
 export async function loadBoard(gl, base = '') {
-  const [bytes, bmp] = await Promise.all([unzip(base + 'board.mesh?v=715e1971'), picture(base + 'board.webp?v=715e1971')]), c = columns(bytes), [n, nDeck, nStick, nAll] = c.words(4);
+  const [bytes, bmp] = await Promise.all([unzip(base + 'board.mesh?v=68b4a4fe'), picture(base + 'board.webp?v=68b4a4fe')]), c = columns(bytes), [n, nDeck, nStick, nAll] = c.words(4);
   const wide = [0, 1, 2, 3, 4].map(() => c.wide(n)), index = c.wide(nAll), { vao } = mesh(gl, wide, [0, 1, 2, 3, 4].map(() => c.byte(n)), index), tex = texture(gl, bmp, { srgb: true });
   const CENT = /*CENT*/[[-1,62.5,1.11],[-6.4,47.2,1.09],[6.4,46.4,1.11],[-5.5,6.6,1.66],[5.6,5.4,1.67],[-5.4,-5.6,1.68],[5.6,-6.4,1.67],[0.8,-63.6,0.97]]/*END*/, PLACE = /*PLACE*/[[[0.7,27.5,1.45],15],[[0.7,-27.5,1.47],-12]]/*END*/;          // sticker centres and binding places, written by mesh.py
   const main = program(gl, `layout(location=0) in vec3 p; layout(location=1) in vec2 u; layout(location=2) in vec3 n; layout(location=3) in float ao; layout(location=4) in float mat;

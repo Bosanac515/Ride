@@ -1,7 +1,7 @@
 // The Board Room: what is on the shelves, what you are trying on, and the cards that show it. The shop itself, the walk in and the camera are in the engine (engine/src/shop.rs).
-import { GEAR, RACKS, LOOKS, key, plain, look } from './gear.js?v=715e1971';
-import { RIDES, STATS, STYLES, SKILLS, EMOTES, COST, need, points, statsOf, shown as rideLook } from './rides.js?v=715e1971';
-import { O } from './engine.js?v=715e1971';
+import { GEAR, RACKS, LOOKS, key, plain, look } from './gear.js?v=68b4a4fe';
+import { RIDES, STATS, STYLES, SKILLS, EMOTES, COST, need, points, statsOf, shown as rideLook } from './rides.js?v=68b4a4fe';
+import { O } from './engine.js?v=68b4a4fe';
 const TIERS = ['Standard', 'Rare', 'Epic', 'Legendary'], byStars = n => n <= 0 ? 0 : n <= 5 ? 1 : n <= 12 ? 2 : 3, byLevel = n => n <= 3 ? 0 : n <= 8 ? 1 : n <= 14 ? 2 : 3;
 const AISLES = [['rides', 'Rides'], ['looks', 'Looks'], ['jacket', 'Jacket'], ['pants', 'Pants'], ['head', 'Head'], ['extras', 'Extras'], ['moves', 'Moves'], ['music', 'Music']], SHORT = { jacket: 'Color', trim: 'Second color', cut: 'Cut', style: 'Pattern', pants: 'Color', legs: 'Cut', legwear: 'Pattern' }, RACK = { jacket: 'Jacket', pants: 'Pants', head: 'Head', extras: 'Extras' };
 // where the camera looks, which picture goes on the card, and what the rider does when they put it on
