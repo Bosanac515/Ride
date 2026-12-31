@@ -1,15 +1,15 @@
 // The page around the mountain: menus, missions, gear, keys and touch, the score, and keeping it smooth. The riding happens in the Rust engine, the drawing in draw.js.
-import { clamp } from './gl.js?v=bda85d94';
-import { loadEngine, O } from './engine.js?v=bda85d94';
-import { renderer } from './draw.js?v=bda85d94';
-import { sound } from './sound.js?v=bda85d94';
-import { music, SONGS } from './music.js?v=bda85d94';
-import { ghosts } from './ghost.js?v=bda85d94';
-import { shopfront } from './shop.js?v=bda85d94';
-import { school as schoolOf, AFTER } from './lesson.js?v=bda85d94';
-import { GEAR, key, plain, look } from './gear.js?v=bda85d94';
-import { RIDES, STYLES, SKILLS, EMOTES, need, levelOf, earned, statsOf, skillBits, shown as rideLook } from './rides.js?v=bda85d94';
-import { RUN, ENDLESS, JAM, FREE, PEAK, BIG, CHAPTERS, MISSIONS, watch, isOpen, total, trick, trickName, mountainName, today } from './campaign.js?v=bda85d94';
+import { clamp } from './gl.js?v=65634daf';
+import { loadEngine, O } from './engine.js?v=65634daf';
+import { renderer } from './draw.js?v=65634daf';
+import { sound } from './sound.js?v=65634daf';
+import { music, SONGS } from './music.js?v=65634daf';
+import { ghosts } from './ghost.js?v=65634daf';
+import { shopfront } from './shop.js?v=65634daf';
+import { school as schoolOf, AFTER } from './lesson.js?v=65634daf';
+import { GEAR, key, plain, look } from './gear.js?v=65634daf';
+import { RIDES, STYLES, SKILLS, EMOTES, need, levelOf, earned, statsOf, skillBits, shown as rideLook } from './rides.js?v=65634daf';
+import { RUN, ENDLESS, JAM, FREE, PEAK, BIG, CHAPTERS, MISSIONS, watch, isOpen, total, trick, trickName, mountainName, today } from './campaign.js?v=65634daf';
 const $ = s => document.querySelector(s), root = document.documentElement, canvas = $('#gl'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches;
 const NAMES = ['Outpost', 'Redactor', 'Augur', 'Ironkeep', 'Loft Lab', 'The Office', 'Snowboard Club', 'Hacking Club'], END = 2840, UI = { menu: 0, playing: 1, paused: 2, finished: 3, photo: 4, shop: 5 };
 const EV = { trick: 1, show: 23, land: 2, crash: 3, air: 4, rail: 5, bolt: 6, sticker: 7, pad: 8, close: 9, snowman: 10, done: 11, caught: 12, time: 13, pop: 14, drop: 15, crack: 16, safe: 17, airbag: 18, jump: 19, lost: 20, carve: 21, skill: 22, shove: 24, downed: 25, hit: 26, out: 27, miss: 28, bump: 29, step: 30, buckle: 31, spray: 32, rack: 33, arrive: 34, rock: 35, ball: 36 };

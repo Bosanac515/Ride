@@ -1,5 +1,5 @@
 // Your best run rides along with you: where the rider was, eight times a second, kept in the browser.
-import { O } from './engine.js?v=bda85d94';
+import { O } from './engine.js?v=65634daf';
 const BEAT = .125, MOST = 8 * 420, SIZE = 16;
 const pack = a => { let s = ''; const b = new Uint8Array(a); for (let i = 0; i < b.length; i += 4096) s += String.fromCharCode(...b.subarray(i, i + 4096)); return btoa(s); }, open = s => { const t = atob(s), b = new Uint8Array(t.length); for (let i = 0; i < b.length; i++) b[i] = t.charCodeAt(i); return new DataView(b.buffer); };
 export function ghosts() {
