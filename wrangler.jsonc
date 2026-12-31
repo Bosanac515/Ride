@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // The game is plain files. worker/worker.js only runs for riding with friends.
+  "name": "ride",
+  "main": "worker/worker.js",
+  "compatibility_date": "2026-10-01",
+  // First it lives at its workers.dev address. To move ride.bosatek.com here, add:
+  // "routes": [{ "pattern": "ride.bosatek.com", "custom_domain": true }],
+  "assets": { "directory": "./" },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }, { "name": "GATE", "class_name": "Gate" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room", "Gate"] }],
+  "ratelimits": [{ "name": "TRIES", "namespace_id": "1946", "simple": { "limit": 10, "period": 60 } }]
+}

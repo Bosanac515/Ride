@@ -20,7 +20,7 @@ struct Heli { p: V3, yaw: f64, pitch: f64, phase: u8, t: f64 }
 struct Slide { on: bool, x: f64, t: f64, at: f64, done: bool }
 
 pub struct Game {
-    pub tiles: Tiles, pub drift: Drift, pub cloth: Cloth, pub horizon: Horizon, heli: Heli, slide: Slide, pub airbag: bool, line: Vec<f32>, line_n: usize, line_sent: usize, line_last: Option<V3>, tiles_out: Vec<f32>, cloth_out: Vec<f32>, cloth_dt: f64, frame_n: u32, last_eye: V3, after: f64, pub photo: (f64, f64, f64, f64), pub hidden: (u32, u32), pub timed: bool, pub gear: (Stats, u8, u8, u32), pub first: bool, pub lift: chairlift::Chairlift, pub rivals: rivals::Rivals, foes: Vec<f32>, pub shop: shop::Shop,
+    pub tiles: Tiles, pub drift: Drift, pub cloth: Cloth, pub horizon: Horizon, heli: Heli, slide: Slide, pub airbag: bool, line: Vec<f32>, line_n: usize, line_sent: usize, line_last: Option<V3>, tiles_out: Vec<f32>, cloth_out: Vec<f32>, cloth_dt: f64, frame_n: u32, last_eye: V3, after: f64, pub net: [f32; rivals::NET], pub photo: (f64, f64, f64, f64), pub hidden: (u32, u32), pub timed: bool, pub gear: (Stats, u8, u8, u32), pub first: bool, pub lift: chairlift::Chairlift, pub rivals: rivals::Rivals, foes: Vec<f32>, pub shop: shop::Shop,
     pub world: World, pub rider: Rider, old: Snap, seen: Seen, rig: Rig, pub build: Builder, fx: Fx, left: f64, clock: f64, pub keys: Keys, pub front: f64, pub time_left: f64, stopping: bool, pub over: bool, pub robot: bool,
     out: Vec<f32>, bones: Vec<f32>, inst: Vec<f32>, buckets: Vec<Vec<f32>>, dust: Vec<f32>, trail: Vec<f32>, halos: Vec<f32>, events: Vec<f32>, lamps: Vec<(f64, V3, f64)>, pads: Vec<f32>, pads_at: V3, pads_key: (i64, usize), pub rail_sent: Vec<u32>, rail_mesh: Vec<f32>, rail_n: Vec<u32>,
 }
@@ -28,7 +28,7 @@ pub struct Game {
 impl Game {
     pub fn new() -> Game {
         let mut world = World::new(); world.reset(Mode::Run, 1); let rider = Rider::new(&world); let old = snap(&rider); let seen = Seen::new(&rider); let rig = Rig::new(&rider);
-        Game { tiles: Tiles::new(), drift: Drift::new(), cloth: Cloth::new(), horizon: Horizon::new(), heli: Heli::default(), slide: Slide::default(), airbag: true, line: Vec::with_capacity(LINE * 12), line_n: 0, line_sent: 0, line_last: None, tiles_out: vec![], cloth_out: vec![], cloth_dt: 0.0, frame_n: 0, last_eye: V3::default(), after: 0.0, photo: (0.6, 0.15, 5.0, 0.0), hidden: (0, 0), timed: false, gear: (Stats::default(), 0, 0, 0), first: false, rivals: rivals::Rivals::none(), lift: Default::default(), foes: vec![0.0; rivals::FOES * FOE], shop: Default::default(), world, rider, old, seen, rig, build: Builder::new(), fx: Fx::new(), left: 0.0, clock: 0.0, keys: Keys::default(), front: -90.0, time_left: 120.0, stopping: false, over: false, robot: false, out: vec![0.0; OUT], bones: vec![0.0; view::BONES * 8], inst: Vec::with_capacity(8 * 4096), buckets: vec![Vec::with_capacity(8 * 256); SHAPES], dust: Vec::with_capacity(fx::DUST * 5), trail: Vec::with_capacity(fx::TRAIL * 8), halos: Vec::with_capacity(8 * 256), events: Vec::with_capacity(256), lamps: vec![], pads: vec![], pads_at: V3::default(), pads_key: (0, 99), rail_sent: vec![0; RAIL_SLOTS as usize], rail_mesh: vec![], rail_n: vec![0; RAIL_SLOTS as usize] }
+        Game { tiles: Tiles::new(), drift: Drift::new(), cloth: Cloth::new(), horizon: Horizon::new(), heli: Heli::default(), slide: Slide::default(), airbag: true, line: Vec::with_capacity(LINE * 12), line_n: 0, line_sent: 0, line_last: None, tiles_out: vec![], cloth_out: vec![], cloth_dt: 0.0, frame_n: 0, last_eye: V3::default(), after: 0.0, net: [0.0; rivals::NET], photo: (0.6, 0.15, 5.0, 0.0), hidden: (0, 0), timed: false, gear: (Stats::default(), 0, 0, 0), first: false, rivals: rivals::Rivals::none(), lift: Default::default(), foes: vec![0.0; rivals::FOES * FOE], shop: Default::default(), world, rider, old, seen, rig, build: Builder::new(), fx: Fx::new(), left: 0.0, clock: 0.0, keys: Keys::default(), front: -90.0, time_left: 120.0, stopping: false, over: false, robot: false, out: vec![0.0; OUT], bones: vec![0.0; view::BONES * 8], inst: Vec::with_capacity(8 * 4096), buckets: vec![Vec::with_capacity(8 * 256); SHAPES], dust: Vec::with_capacity(fx::DUST * 5), trail: Vec::with_capacity(fx::TRAIL * 8), halos: Vec::with_capacity(8 * 256), events: Vec::with_capacity(256), lamps: vec![], pads: vec![], pads_at: V3::default(), pads_key: (0, 99), rail_sent: vec![0; RAIL_SLOTS as usize], rail_mesh: vec![], rail_n: vec![0; RAIL_SLOTS as usize] }
     }
     pub fn start(&mut self, mode: Mode, seed: u32) {
         self.world.reset(mode, seed); self.rider = Rider::new(&self.world); self.equip(self.gear); self.old = snap(&self.rider); self.seen = Seen::new(&self.rider); self.rig = Rig::new(&self.rider); self.build.reset(); self.fx.clear(); self.left = 0.0; self.front = -95.0; self.time_left = 120.0; self.stopping = false; self.over = false; self.pads_key = (0, 99); self.rail_sent.fill(0); self.rail_n.fill(0);
@@ -273,6 +273,15 @@ fn mode(m: u32) -> Mode { match m { 1 => Mode::Endless, 2 => Mode::Jam, 3 => Mod
 /// 0 nothing, 1 scarf, 2 cape
 #[no_mangle] pub extern "C" fn wear(kind: u32) { let g = game(); g.cloth.kind = kind as u8; g.cloth.reset() }
 #[no_mangle] pub extern "C" fn photo(turn: f64, tilt: f64, far: f64, side: f64) { game().photo = (turn, tilt.clamp(-0.12, 1.45), far.clamp(1.6, 40.0), side) }
+/// Ride with friends: empty places for up to five, filled as they are heard from
+#[no_mangle] pub extern "C" fn online() { let g = game(); g.rivals = rivals::Rivals::friends(&g.world) }
+/// Your rider, written where the page can send it from
+#[no_mangle] pub extern "C" fn net_tell() { let g = game(); rivals::tell(&g.rider, g.lift.riding, &mut g.net) }
+/// What the page just wrote there came from friend `k`
+#[no_mangle] pub extern "C" fn net_hear(k: u32) { let g = game(); let a = g.net; g.rivals.hear(&g.world, k as usize, &a) }
+#[no_mangle] pub extern "C" fn net_gone(k: u32) { game().rivals.gone(k as usize) }
+/// Start a little to one side, so friends don't begin inside each other
+#[no_mangle] pub extern "C" fn net_lane(d: f64) { let g = game(); if g.world.mode == Mode::Peak { return; } let r = &mut g.rider; r.p.x += d.clamp(-7.0, 7.0); r.p.y = g.world.height(r.p.x, r.p.z); g.old = snap(r); g.seen = Seen::new(r); }
 /// Look behind you while riding
 #[no_mangle] pub extern "C" fn look_back(on: u32) { game().rig.look_back = on > 0 }
 /// Ride looking out of the rider's eyes, instead of from behind
@@ -306,7 +315,7 @@ fn mode(m: u32) -> Mode { match m { 1 => Mode::Endless, 2 => Mode::Jam, 3 => Mod
 #[no_mangle] pub extern "C" fn next_rail() -> i32 { game().next_rail() }
 #[no_mangle] pub extern "C" fn rail_size() -> u32 { (game().rail_mesh.len() / 7) as u32 }
 /// Where things are in memory: 0 numbers, 1 bones, 2 placed shapes, 3 snow in the air, 4 track, 5 glows, 6 events, 7 slab corners, 8 slab paint, 9 rail, 10 pads, 11 tiles to draw, 12 a new tile, 13 soft ground, 14 tracks and shadows, 15 the whole line ridden, 16 scarf or cape
-#[no_mangle] pub extern "C" fn at(what: u32) -> *const u8 { let g = game(); match what { 0 => g.out.as_ptr() as _, 1 => g.bones.as_ptr() as _, 2 => g.inst.as_ptr() as _, 3 => g.dust.as_ptr() as _, 4 => g.trail.as_ptr() as _, 5 => g.halos.as_ptr() as _, 6 => g.events.as_ptr() as _, 7 => g.build.verts.as_ptr() as _, 8 => g.build.paint.as_ptr(), 9 => g.rail_mesh.as_ptr() as _, 10 => g.pads.as_ptr() as _, 11 => g.tiles_out.as_ptr() as _, 12 => g.tiles.verts.as_ptr() as _, 13 => g.drift.ground.as_ptr() as _, 14 => g.drift.map.as_ptr() as _, 15 => g.line.as_ptr() as _, 18 => g.drift.fine.as_ptr() as _, 17 => g.foes.as_ptr() as _, _ => g.cloth_out.as_ptr() as _ } }
+#[no_mangle] pub extern "C" fn at(what: u32) -> *const u8 { let g = game(); match what { 0 => g.out.as_ptr() as _, 1 => g.bones.as_ptr() as _, 2 => g.inst.as_ptr() as _, 3 => g.dust.as_ptr() as _, 4 => g.trail.as_ptr() as _, 5 => g.halos.as_ptr() as _, 6 => g.events.as_ptr() as _, 7 => g.build.verts.as_ptr() as _, 8 => g.build.paint.as_ptr(), 9 => g.rail_mesh.as_ptr() as _, 19 => g.net.as_ptr() as _, 10 => g.pads.as_ptr() as _, 11 => g.tiles_out.as_ptr() as _, 12 => g.tiles.verts.as_ptr() as _, 13 => g.drift.ground.as_ptr() as _, 14 => g.drift.map.as_ptr() as _, 15 => g.line.as_ptr() as _, 18 => g.drift.fine.as_ptr() as _, 17 => g.foes.as_ptr() as _, _ => g.cloth_out.as_ptr() as _ } }
 
 /// Numbers for each rival: where (and whether to draw it), which way, its shadow, its bones
 const FOE: usize = 8 + 16 + view::BONES * 8;
@@ -320,11 +329,11 @@ impl Game {
     fn write_foes(&mut self, cam: &Cam, l: V3) {
         for (k, f) in self.rivals.foes.iter().enumerate() {
             let out = &mut self.foes[k * FOE..(k + 1) * FOE]; let sn = &f.seen; let rel = sn.s.p - cam.eye; let far = rel.len();
-            let on = far < 260.0 && rel.dot(cam.f) > -4.0 && f.out < 5.0; out[3] = on as u8 as f32; if !on { continue; }
+            let on = far < 260.0 && rel.dot(cam.f) > -4.0 && f.out < 5.0 && f.r.state != State::Perch; out[3] = on as u8 as f32; if !on { continue; }
             let q = sn.s.q; let at = rel; for (i, x) in [at.x, at.y, at.z].iter().enumerate() { out[i] = *x as f32; } for (i, x) in [q.v.x, q.v.y, q.v.z, q.w].iter().enumerate() { out[4 + i] = *x as f32; }
             let m = self.world.normal(sn.s.p.x, sn.s.p.z); let floor = v(sn.s.p.x, sn.s.p.y - sn.gap, sn.s.p.z) - cam.eye; let g = floor + m * 0.05;
             for (i, x) in shadow(&cam.vp, l, m, l.dot(m).max(0.12), m.dot(g)).iter().enumerate() { out[8 + i] = *x as f32; }
-            pose(sn, self.clock + k as f64 * 1.7, view::Way { family: f.r.family, push: f.r.push, push_t: f.r.push_t, ..Default::default() }, &mut out[24..]);
+            pose(sn, self.clock + k as f64 * 1.7, view::Way { family: f.r.family, style: f.r.style, layback: f.r.layback, tweak: f.r.tweak, pedal: f.r.slash, wing: f.r.wing, emote: f.r.emote, emote_t: f.r.emote_t, push: f.r.push, push_t: f.r.push_t, ..Default::default() }, &mut out[24..]);
         }
     }
 }

@@ -1,7 +1,7 @@
 // The Board Room: what is on the shelves, what you are trying on, and the cards that show it. The shop itself, the walk in and the camera are in the engine (engine/src/shop.rs).
-import { GEAR, RACKS, LOOKS, key, plain, look } from './gear.js?v=43808f97';
-import { RIDES, STATS, STYLES, SKILLS, EMOTES, COST, need, points, statsOf, shown as rideLook } from './rides.js?v=43808f97';
-import { O } from './engine.js?v=43808f97';
+import { GEAR, RACKS, LOOKS, key, plain, look } from './gear.js?v=715e1971';
+import { RIDES, STATS, STYLES, SKILLS, EMOTES, COST, need, points, statsOf, shown as rideLook } from './rides.js?v=715e1971';
+import { O } from './engine.js?v=715e1971';
 const TIERS = ['Standard', 'Rare', 'Epic', 'Legendary'], byStars = n => n <= 0 ? 0 : n <= 5 ? 1 : n <= 12 ? 2 : 3, byLevel = n => n <= 3 ? 0 : n <= 8 ? 1 : n <= 14 ? 2 : 3;
 const AISLES = [['rides', 'Rides'], ['looks', 'Looks'], ['jacket', 'Jacket'], ['pants', 'Pants'], ['head', 'Head'], ['extras', 'Extras'], ['moves', 'Moves'], ['music', 'Music']], SHORT = { jacket: 'Color', trim: 'Second color', cut: 'Cut', style: 'Pattern', pants: 'Color', legs: 'Cut', legwear: 'Pattern' }, RACK = { jacket: 'Jacket', pants: 'Pants', head: 'Head', extras: 'Extras' };
 // where the camera looks, which picture goes on the card, and what the rider does when they put it on
@@ -31,7 +31,7 @@ export function shopfront({ $, el, num, store, ears, engine, view, jukebox, star
   // your name on the board. While you type, the board turns round so you can read its base
   const tidy = s => [...s.normalize('NFC').toLocaleUpperCase('en-US').replace(/[^\p{L}\p{M}\p{N} .!?&'’+#*-]/gu, '').replace(/\s+/g, ' ').trimStart()].slice(0, 12).join(''); let sign = tidy(store.text('ride-name') ?? '').trim(), later = 0; view.name(sign);
   function signRow() {
-    const l = el('label', '', 'sign_'), i = el('input'); i.type = 'text'; i.maxLength = 24; i.placeholder = 'BOSATEK'; i.value = sign; i.autocomplete = 'off'; i.spellcheck = false; i.enterKeyHint = 'done'; l.append(el('span', 'Name on your board'), i);
+    const l = el('label', '', 'sign_'), i = el('input'); i.type = 'text'; i.maxLength = 24; i.placeholder = 'BOSATEK'; i.value = sign = tidy(store.text('ride-name') ?? '').trim(); i.autocomplete = 'off'; i.spellcheck = false; i.enterKeyHint = 'done'; l.append(el('span', 'Name on your board'), i);
     i.addEventListener('input', () => { const at = i.selectionStart, v = tidy(i.value); if (v !== i.value) { i.value = v; i.setSelectionRange(at, at); } sign = v.trim(); store.set('ride-name', sign); view.name(sign); clearTimeout(later); later = setTimeout(() => { for (const q of cards) q.want = q.id + JSON.stringify(q.pic().sig ?? 0); }, 350); });
     i.addEventListener('focus', () => { orbit.turn = Math.PI + .3; }); i.addEventListener('blur', () => { orbit.turn = 0; ears.play('equip'); }); i.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') i.blur(); }); i.addEventListener('keyup', e => e.stopPropagation()); return l;
   }

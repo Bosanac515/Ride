@@ -11,10 +11,10 @@
 <link rel="canonical" href="https://ride.bosatek.com/">
 <meta property="og:title" content="Take my board down the mountain"><meta property="og:image" content="https://ride.bosatek.com/share.jpg"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="game.css?v=43808f97">
-<link rel="preload" href="ride.wasm?v=43808f97" as="fetch" type="application/wasm" crossorigin>
-<link rel="modulepreload" href="gl.js?v=43808f97"><link rel="modulepreload" href="engine.js?v=43808f97"><link rel="modulepreload" href="draw.js?v=43808f97"><link rel="modulepreload" href="land.js?v=43808f97"><link rel="modulepreload" href="sound.js?v=43808f97"><link rel="modulepreload" href="campaign.js?v=43808f97"><link rel="modulepreload" href="shop.js?v=43808f97"><link rel="modulepreload" href="lesson.js?v=43808f97"><link rel="modulepreload" href="gear.js?v=43808f97"><link rel="modulepreload" href="ghost.js?v=43808f97">
-<script type="module" src="game.js?v=43808f97"></script>
+<link rel="stylesheet" href="game.css?v=715e1971">
+<link rel="preload" href="ride.wasm?v=715e1971" as="fetch" type="application/wasm" crossorigin>
+<link rel="modulepreload" href="gl.js?v=715e1971"><link rel="modulepreload" href="engine.js?v=715e1971"><link rel="modulepreload" href="draw.js?v=715e1971"><link rel="modulepreload" href="land.js?v=715e1971"><link rel="modulepreload" href="sound.js?v=715e1971"><link rel="modulepreload" href="campaign.js?v=715e1971"><link rel="modulepreload" href="shop.js?v=715e1971"><link rel="modulepreload" href="lesson.js?v=715e1971"><link rel="modulepreload" href="gear.js?v=715e1971"><link rel="modulepreload" href="voice.js?v=715e1971"><link rel="modulepreload" href="online.js?v=715e1971"><link rel="modulepreload" href="ghost.js?v=715e1971">
+<script type="module" src="game.js?v=715e1971"></script>
 </head>
 <body>
 <canvas id="gl" tabindex="-1" aria-label="Snowboarding game"></canvas>
@@ -27,11 +27,12 @@
 <div id="peak" hidden><b id="peakname"></b><span id="peakfacts"></span><div><button id="reroll" type="button">Another mountain</button><button id="today" type="button">Today’s mountain</button><button id="share" type="button">Copy link</button></div></div>
 <div id="heat" role="radiogroup" aria-label="Kind of race" hidden><button type="button" role="radio" data-heat="0">Race</button><button type="button" role="radio" data-heat="1">Knockout</button><button type="button" role="radio" data-heat="2">Takedown</button></div>
 <div id="weather" role="radiogroup" aria-label="Weather" hidden><span>Weather</span><button type="button" role="radio" data-sky="0">Sunny</button><button type="button" role="radio" data-sky="3">Sunset</button><button type="button" role="radio" data-sky="1">Night</button><button type="button" role="radio" data-sky="2">Storm</button></div>
+<div id="online" hidden></div>
 <div id="gear" hidden><div class="top"><div id="benches" role="tablist" aria-label="Aisles"></div><p id="stars"></p></div><div id="racks"></div></div><div id="pick" aria-live="polite" hidden></div><input id="files" type="file" accept="audio/*" multiple hidden>
 <div id="result" hidden><p id="line"></p><ul id="did"></ul><dl id="facts"></dl></div>
 <p id="state" role="status"><noscript>The game needs JavaScript. The rest of the site works without it.</noscript></p>
 <div id="xp"><b></b><span></span><i><u></u></i></div>
-<div class="go"><button id="play" type="button" disabled>Loading</button><button id="again" type="button" hidden>Again</button><button id="other" type="button" hidden>Change run</button><button id="snap" type="button" hidden>Photo</button><button id="gearup" type="button">Shop</button><button id="learn" type="button">How to ride</button></div>
+<div class="go"><button id="play" type="button" disabled>Loading</button><button id="again" type="button" hidden>Again</button><button id="other" type="button" hidden>Change run</button><button id="snap" type="button" hidden>Photo</button><button id="friends" type="button" hidden>Friends</button><button id="gearup" type="button">Shop</button><button id="learn" type="button">How to ride</button></div>
 <dl class="keys kbd"><div><dt>Left, right</dt><dd>Turn. In the air, spin.</dd></div><div><dt>Up, down</dt><dd>Tuck, brake. In the air, flip.</dd></div><div><dt>Space</dt><dd>Hold, then let go to pop.</dd></div><div><dt>Shift</dt><dd>Boost. In the air, grab.</dd></div><div><dt>E</dt><dd>Skills, as you learn them.</dd></div><div><dt>F</dt><dd>Shove, in a race.</dd></div><div><dt>T</dt><dd>Hold for the emote wheel. Tap to repeat.</dd></div><div><dt>C</dt><dd>Look behind you.</dd></div><div><dt>V</dt><dd>Through your eyes, or behind.</dd></div><div><dt>N</dt><dd>Next song.</dd></div></dl>
 <dl class="keys touch"><div><dt>Drag</dt><dd>Turn. In the air, spin and flip.</dd></div><div><dt>Jump</dt><dd>Hold, then let go to pop.</dd></div><div><dt>Boost</dt><dd>Hold it. In the air, it grabs.</dd></div><div><dt>Skill</dt><dd>See Skills for what it does.</dd></div></dl>
 </main>
@@ -45,11 +46,12 @@
 <div id="lesson" role="status" hidden><small></small><b></b><p></p><i aria-hidden="true"><u></u></i><button type="button">Skip this one<span class="kbd"> (Enter)</span></button></div>
 <div id="getup" aria-hidden="true"><b class="kbd">Space</b><span class="kbd">Get up</span><span class="touch">Tap Jump to get up</span></div>
 <div id="nudge" aria-hidden="true"><b class="kbd">F</b><span>Shove</span></div>
+<ul id="mates" hidden></ul>
 <div id="progress" aria-hidden="true"><div id="bar"></div></div>
 </div>
 <div id="shoot"><span class="kbd">Drag to look around, scroll to zoom.</span><span class="touch">Drag to look around.</span><button id="keep" type="button">Save picture</button><button id="back" type="button">Back</button></div>
 <div id="tools"><button id="detail" type="button">Detail: Auto</button><button id="view" type="button">First person</button><button id="nextsong" type="button">Next song</button><button id="mute" type="button" aria-pressed="false">Sound on</button><button id="stop" type="button">Pause</button></div>
 <div id="wheel" role="menu" aria-label="Emotes" hidden></div>
-<button id="lookback" type="button">Look back<b class="kbd">C</b></button><button class="pad" id="emote" type="button">Emote</button><button class="pad" id="shove" type="button">Shove</button><button class="pad" id="skill" type="button">Skill</button><button class="pad" id="grab" type="button">Boost</button><button class="pad" id="jump" type="button">Jump</button>
+<button id="mic" type="button" aria-pressed="false" hidden>Voice off</button><button id="lookback" type="button">Look back<b class="kbd">C</b></button><button class="pad" id="emote" type="button">Emote</button><button class="pad" id="shove" type="button">Shove</button><button class="pad" id="skill" type="button">Skill</button><button class="pad" id="grab" type="button">Boost</button><button class="pad" id="jump" type="button">Jump</button>
 </body>
 </html>

@@ -1,2 +1,5 @@
 engine/target/
 *.swp
+.wrangler/
+.dev.vars
+node_modules/

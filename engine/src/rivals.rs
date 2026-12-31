@@ -12,7 +12,7 @@ const REACH: f64 = 3.0;                     // how far a shove carries, metres t
 const SWING: f64 = 0.16;                    // seconds between raising the arms and landing the shove
 
 /// Race: first to the front door. Knockout: whoever is last when the clock runs out is out. Takedown: knock over as many as you can. School: one patient rider to practise on
-#[derive(Clone, Copy, PartialEq, Eq, Default)] pub enum Kind { #[default] Race, Knockout, Takedown, School }
+#[derive(Clone, Copy, PartialEq, Eq, Default)] pub enum Kind { #[default] Race, Knockout, Takedown, School, Online }
 /// what each one rides, how fast it likes to go (m/s), where it likes to be across the trail, how much it weaves, and how quick it is to shove
 struct Who { family: u8, top: f64, lane: f64, weave: f64, mean: f64 }
 const WHO: [Who; FOES] = [
@@ -20,7 +20,18 @@ const WHO: [Who; FOES] = [
     Who { family: family::BOARD, top: 32.4, lane: 6.6, weave: 3.4, mean: 1.5 }, Who { family: family::BOARD, top: 34.8, lane: 0.8, weave: 4.8, mean: 0.8 },
 ];
 
-pub struct Foe { pub r: Rider, pub seen: Seen, pub s: f64, speed: f64, d: f64, shoved: f64, vy: f64, pub done: f64, steady: f64, rest: f64, aim: f64, hurt: f64, pub out: f64, cap: f64 }
+pub struct Foe { pub net: Option<Heard>, pub r: Rider, pub seen: Seen, pub s: f64, speed: f64, d: f64, shoved: f64, vy: f64, pub done: f64, steady: f64, rest: f64, aim: f64, hurt: f64, pub out: f64, cap: f64 }
+/// How many numbers go down the wire for one rider, several times a second
+pub const NET: usize = 32;
+/// A friend's rider as they last told us, and how long ago that was
+#[derive(Clone, Copy)] pub struct Heard { p: V3, v: V3, q: Q, n: V3, age: f64 }
+/// Put your own rider into the numbers to send
+pub fn tell(r: &Rider, sit: bool, out: &mut [f32]) {
+    let state = match r.state { State::Ride => 0, State::Grind => 1, State::Air => 2, State::Down => 3, State::Done => 4, State::Perch => 5 };
+    let all = [r.p.x, r.p.y, r.p.z, r.v.x, r.v.y, r.v.z, r.q.v.x, r.q.v.y, r.q.v.z, r.q.w, r.n.x, r.n.y, r.n.z, r.edge, r.crouch, r.grab, r.air, r.sw, r.turn, r.w[0], r.push, r.push_t.min(9.0), r.emote as f64, r.emote_t, r.tweak, r.layback, r.slash,
+        state as f64, r.grab_name as f64, r.family as f64, r.style as f64, if r.wing || sit { r.wing as u8 as f64 } else { 0.0 }];
+    for (o, x) in out.iter_mut().zip(all) { *o = x as f32; }
+}
 #[derive(Default)]
 pub struct Rivals {
     pub foes: Vec<Foe>, pub kind: Kind, pub clock: f64, pub mine: f64, pub steady: f64, bumped: f64, want: f64, swing: f64, rest: f64,
@@ -35,8 +46,38 @@ impl Rivals {
     pub fn line_up(w: &World, n: usize, kind: Kind) -> Rivals { Rivals::line_up_from(w, n, kind, 0.0) }
     /// `from`: how far down the hill you are already
     pub fn line_up_from(w: &World, n: usize, kind: Kind, from: f64) -> Rivals {
-        let foes = WHO.iter().take(n.min(FOES)).enumerate().map(|(k, q)| { let mut r = Rider::new(w); r.family = q.family; let (s, d) = if kind == Kind::Takedown { (22.0 + 13.0 * k as f64, q.lane) } else { (2.0 + (k % 2) as f64 * 1.6, [-3.2, 3.2, -6.0, 6.0, -8.8][k]) }; let (s, d) = if kind == Kind::School { (from + 14.0, 3.0) } else { (s, d) }; r.p = w.spot(s, d, 0.0); let seen = Seen::new(&r); Foe { r, seen, s, speed: 9.0, d, shoved: 0.0, vy: 0.0, done: 0.0, steady: 1.0, rest: 5.0 + k as f64 * 1.3, aim: 0.0, hurt: 0.0, out: 0.0, cap: if kind == Kind::Takedown { 0.62 } else { 1.0 } } }).collect();
+        let foes = WHO.iter().take(n.min(FOES)).enumerate().map(|(k, q)| { let mut r = Rider::new(w); r.family = q.family; let (s, d) = if kind == Kind::Takedown { (22.0 + 13.0 * k as f64, q.lane) } else { (2.0 + (k % 2) as f64 * 1.6, [-3.2, 3.2, -6.0, 6.0, -8.8][k]) }; let (s, d) = if kind == Kind::School { (from + 14.0, 3.0) } else { (s, d) }; r.p = w.spot(s, d, 0.0); let seen = Seen::new(&r); Foe { net: None, r, seen, s, speed: 9.0, d, shoved: 0.0, vy: 0.0, done: 0.0, steady: 1.0, rest: 5.0 + k as f64 * 1.3, aim: 0.0, hurt: 0.0, out: 0.0, cap: if kind == Kind::Takedown { 0.62 } else { 1.0 } } }).collect();
         Rivals { foes, kind, steady: 1.0, fuse: 26.0, rng: 7 + (w.seed & 0xffff) * 2, ..Default::default() }
+    }
+    /// Friends over the wire: five places, all empty until somebody is heard from
+    pub fn friends(w: &World) -> Rivals {
+        let mut a = Rivals::line_up(w, FOES, Kind::Race); a.kind = Kind::Online; for f in a.foes.iter_mut() { f.out = 10.0; f.r.p = v(0.0, -9e3, 9e3); } a
+    }
+    /// News of friend `k`. Anything that is not a number is thrown away
+    pub fn hear(&mut self, w: &World, k: usize, a: &[f32]) {
+        if self.kind != Kind::Online || k >= self.foes.len() || a.len() < NET || a.iter().any(|x| !x.is_finite() || x.abs() > 1e6) { return; }
+        let g = |i: usize| a[i] as f64; let f = &mut self.foes[k];
+        let p = v(g(0), g(1), g(2)); let mut vel = v(g(3), g(4), g(5)); if vel.len() > 90.0 { vel = vel.unit() * 90.0; }
+        let q = Q { v: v(g(6), g(7), g(8)), w: g(9) }.unit(); let n = v(g(10), g(11), g(12)).unit();
+        let fresh = f.out > 0.0 || (f.r.p - p).len() > 12.0;
+        f.net = Some(Heard { p, v: vel, q, n, age: 0.0 }); f.out = 0.0;
+        let r = &mut f.r; r.edge = g(13).clamp(-2.0, 2.0); r.crouch = g(14).clamp(0.0, 1.0); r.grab = g(15).clamp(0.0, 1.0); r.air = g(16).max(0.0); r.sw = g(17).clamp(-1.0, 1.0); r.turn = g(18); r.w[0] = g(19).clamp(-20.0, 20.0);
+        r.push = g(20).clamp(-1.0, 1.0); r.push_t = g(21); r.emote = g(22).clamp(0.0, 8.0) as u8; r.emote_t = g(23); r.tweak = g(24).clamp(-1.0, 1.0); r.layback = g(25).clamp(0.0, 1.0); r.slash = g(26).clamp(0.0, 2.0);
+        r.state = match g(27) as i32 { 1 => State::Grind, 2 => State::Air, 3 => State::Down, 4 => State::Done, 5 => State::Perch, _ => State::Ride };
+        r.grab_name = g(28).clamp(0.0, 4.0) as u8; r.family = (g(29).max(0.0) as u8).min(9); r.style = g(30).clamp(0.0, 9.0) as u8; r.wing = g(31) > 0.5;
+        if fresh { r.p = p; r.v = vel; r.q = q; r.n = n; f.seen = Seen::new(r); f.seen.see(w, &snap(r), r, 1.0, 0.016); }
+        f.s = -p.z;
+    }
+    pub fn gone(&mut self, k: usize) { if self.kind == Kind::Online && k < self.foes.len() { let f = &mut self.foes[k]; f.out = 10.0; f.net = None; f.r.p = v(0.0, -9e3, 9e3); } }
+    /// Between the news each friend is carried on along the way they were going, and eased towards where they said they were
+    fn follow(&mut self, w: &World, dt: f64) {
+        for f in self.foes.iter_mut() {
+            let Some(mut h) = f.net else { continue; }; if f.out > 0.0 { continue; }
+            h.age += dt; f.net = Some(h); if h.age > 6.0 { f.out = 10.0; f.net = None; continue; }                       // nothing for six seconds: they have gone
+            let old = snap(&f.r); let going = h.age < 0.4; let vel = if going { h.v } else { V3::default() }; let to = h.p + h.v * h.age.min(0.4); let k = 1.0 - (-dt * 10.0).exp();
+            f.r.p = (f.r.p + vel * dt).lerp(to, k); f.r.v = vel; f.r.q = f.r.q.toward(h.q, k); f.r.n = f.r.n.lerp(h.n, k).unit(); f.r.push_t += dt; f.r.emote_t += dt; if f.r.state == State::Air { f.r.air += dt; }
+            f.s = -f.r.p.z; f.seen.see(w, &old, &f.r, 1.0, dt);
+        }
     }
     fn dice(&mut self) -> f64 { self.rng ^= self.rng << 13; self.rng ^= self.rng >> 17; self.rng ^= self.rng << 5; self.rng as f64 / u32::MAX as f64 }
     pub fn shove(&mut self) { if !self.foes.is_empty() { self.want = 0.25; } }
@@ -48,6 +89,7 @@ impl Rivals {
     /// One physics step. `you`: the player, who can be bumped into. Says how hard the camera should shake
     pub fn step(&mut self, w: &World, you: &mut Rider, dt: f64) -> f64 {
         if self.foes.is_empty() { return 0.0; }
+        if self.kind == Kind::Online { self.follow(w, dt); return 0.0; }
         self.clock += dt; let ys = -you.p.z; let mut shake: f64 = 0.0; if self.mine == 0.0 && ys >= FINISH && !w.endless() { self.mine = self.clock; }
         self.bumped = (self.bumped - dt).max(0.0); self.want = (self.want - dt).max(0.0); self.rest = (self.rest - dt).max(0.0); self.steady = (self.steady + dt * 0.16).min(1.0); let live = you.state == State::Ride && you.ghost <= 0.0;
         self.drive(w, you, ys, dt);
@@ -101,6 +143,7 @@ impl Rivals {
                 Kind::Race if f.s > FINISH + 22.0 => 0.0, Kind::Race => q.top * (1.0 + (-ahead / 220.0).clamp(-0.09, 0.14)),
                 Kind::Knockout => (26.3 + (q.top - 31.0) * 0.45 + 0.55 * (FOES - left) as f64) * (1.0 + (-ahead / 120.0).clamp(-0.16, 0.26)),
                 Kind::Takedown => pace.max(13.0) * (1.0 - 0.20 * ease(1.0, 26.0, ahead) + 0.20 * ease(1.0, 20.0, -ahead)),
+                Kind::Online => 0.0,
                 Kind::School => pace.max(5.0) * (1.0 - 0.35 * ease(0.4, 6.0, ahead) + 0.35 * ease(0.4, 6.0, -ahead)),
             };
             let old = snap(&f.r); let down = f.r.state == State::Down; if down { f.speed *= (-dt * 0.95).exp(); } else { f.speed += (want - f.speed).clamp(-9.0 * dt, 6.0 * dt); }

@@ -112,3 +112,17 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .playing #lookback.chased{display:flex}#lookback.on{background:var(--bone);color:#14161b}
 [data-touch] #lookback{left:auto;transform:none;justify-content:center;right:max(18px,env(safe-area-inset-right));bottom:calc(max(34px,env(safe-area-inset-bottom)) + 222px);width:80px;height:80px;padding:0;border-radius:50%;text-align:center}[data-touch] #lookback .kbd{display:none}
 @media (max-height:520px){[data-touch] #lookback{right:calc(max(18px,env(safe-area-inset-right)) + 200px);bottom:calc(max(34px,env(safe-area-inset-bottom)) + 124px)}}
+/* riding with friends */
+.playing #friends,.paused #friends,.finished #friends,.playing #online,.paused #online,.finished #online{display:none}
+#online{display:flex;flex-direction:column;align-items:flex-start;gap:10px;width:min(440px,100%)}#online[hidden]{display:none}#online p{margin:0;font-size:16px;color:#e2e0da;max-width:30em}#online .bad{color:#ffb4a6}
+#online button{padding:12px 18px;border-radius:12px;font-weight:650;background:#0b132299;text-shadow:none}#online button:hover{background:#0b1322d9}#online button.main{background:var(--red);color:#fff}#online button:disabled{opacity:.6}
+#online .field{display:grid;gap:4px;font-size:15px;color:#e2e0da}#online input{font:700 18px/1.2 SG,system-ui,sans-serif;color:var(--bone);background:#0b1322cc;border:2px solid #ffffff33;border-radius:10px;padding:10px 12px;width:min(280px,80vw)}#online input:focus{border-color:#ffd58c;outline:0}
+#online .code{display:flex;align-items:baseline;gap:12px}#online .code b{font-size:44px;letter-spacing:.14em;color:var(--bone)}
+#online .who{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}#online .who li{padding:6px 12px;border-radius:99px;background:#0b132299;font-weight:650;font-size:15px}
+#online .picks{display:flex;flex-wrap:wrap;gap:6px}#online .picks button{padding:8px 14px;border-radius:99px}#online .picks [aria-checked=true]{background:#ffd58c;color:#14161b}
+#mates{position:absolute;left:max(18px,env(safe-area-inset-left));top:38%;margin:0;padding:0;list-style:none;display:grid;gap:4px;pointer-events:none;font-size:14px}#mates[hidden]{display:none}
+#mates li{display:flex;gap:10px;justify-content:space-between;min-width:170px;padding:5px 10px;border-radius:8px;background:#0b132299}#mates span{color:#ffd58c}
+#mic{position:fixed;z-index:3;display:none;left:max(18px,env(safe-area-inset-left));top:calc(38% - 46px);padding:8px 14px;border-radius:99px;background:#0b132299;font-weight:650;font-size:14px}#mic[aria-pressed=true]{background:#ffd58c;color:#14161b}.playing #mic:not([hidden]){display:block}
+/* short screens: the friends panel scrolls, the title and Back stay put */
+.menu[data-page=friends] #menu>#online{flex:0 1 auto;min-height:96px;overflow-y:auto;scrollbar-width:thin}#online>*{flex:none}
+@media (max-height:620px){.menu[data-page=friends] #online{gap:6px}.menu[data-page=friends] #online .code b{font-size:30px}.menu[data-page=friends] #online button{padding:8px 14px}}
