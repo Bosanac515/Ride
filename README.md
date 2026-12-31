@@ -14,3 +14,10 @@ Open `index.html` through any web server and it runs. To change the engine, run 
 - `stamp.py`: run it before every push, so browsers load the new files instead of the ones they kept.
 - `campaign.js`: missions. `gear.js`: what the rider can wear, how the wardrobe is laid out, and the ready-made looks. `ghost.js`: your best run, replayed.
 - `gl.js`, `house/`, `img/`, `board.mesh`, `board.webp`: shared with [portfolio.bosatek.com](https://portfolio.bosatek.com/).
+
+## Recordings
+
+Everything you hear is made by the game itself except the people cheering. Those are two recordings from freesound.org, both released under CC0 (free for any use):
+
+- `cheer-small.mp3`: "Crowd.Yay.Applause.25ppl.Long.wav" by jessepash, https://freesound.org/people/jessepash/sounds/139973/
+- `cheer-big.mp3`: "RoaringCrowd.wav" by benfree, https://freesound.org/people/benfree/sounds/130568/

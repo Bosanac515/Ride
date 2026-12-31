@@ -2,7 +2,7 @@
 """Run before every push. Puts one version number on every file the page asks for, so a browser that kept
 yesterday's files never mixes them with today's."""
 import glob, hashlib, re
-files = sorted(f for e in ('js', 'css', 'mesh', 'webp', 'wasm') for f in glob.glob('*.' + e))
+files = sorted(f for e in ('js', 'css', 'mesh', 'webp', 'wasm', 'mp3') for f in glob.glob('*.' + e))
 texts = [f for f in files if f.endswith(('.js', '.css'))] + ['index.html']
 names = '|'.join(re.escape(f) for f in files)
 bare = lambda s: re.sub(rf'({names})\?v=\w+', r'\1', s)

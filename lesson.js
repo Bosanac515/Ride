@@ -1,6 +1,6 @@
 // The lesson: one thing at a time, on a slope made for it. Each step waits until you have done it, whatever you are holding: keys, a phone or a controller.
-import { O } from './engine.js?v=df08b87a';
-import { trick } from './campaign.js?v=df08b87a';
+import { O } from './engine.js?v=43808f97';
+import { trick } from './campaign.js?v=43808f97';
 const SEED = 77, PLACES = { open: 0, ramps: 1812, rails: 4212, wide: 6012 }, mph = v => v * 2.237;
 // {Key} becomes a key cap. `ok` says how far along you are, from 0 to 1. `h`: what happened since the step began
 const STEPS = [
