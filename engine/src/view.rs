@@ -35,14 +35,14 @@ pub fn camera(eye: V3, target: V3, fov: f64, aspect: f64, near: f64, far: f64, s
     for c in 0..4 { vp[c * 4] = rr[c] * a - sx * bb[c]; vp[c * 4 + 1] = uu[c] * b - sy * bb[c]; vp[c * 4 + 2] = bb[c] * za + if c == 3 { zb } else { 0.0 }; vp[c * 4 + 3] = -bb[c]; } Cam { eye, f, r, u, t, aspect, sx, sy, vp }
 }
 
-pub struct Rig { yaw: Glide, tilt: Glide, y: Option<Glide>, back: Glide, up: Glide, fov: Glide, roll: Glide, lift: Glide, side: Glide, pub shake: f64, swoop: f64, rear: f64, pub look_back: bool, pub pov: f64, pub head: V3 }
+pub struct Rig { yaw: Glide, tilt: Glide, y: Option<Glide>, back: Glide, up: Glide, fov: Glide, roll: Glide, lift: Glide, side: Glide, peek: Glide, pub shake: f64, swoop: f64, rear: f64, pub look_back: bool, pub pov: f64, pub head: V3 }
 /// What the camera is doing: showing the rider off, chasing, waiting at the helicopter's door, looking around for a photo, or looking back up at the line you rode
 #[derive(Clone, Copy)]
 pub enum Shot { Menu, Chair, Play, Over, Door(V3, f64), Photo(f64, f64, f64, f64), Back(V3, V3, f64), Fixed(V3, V3, f64, f64) }
 #[derive(Clone, Copy)]
 pub struct Look { pub dt: f64, pub clock: f64, pub aspect: f64, pub shot: Shot, pub calm: bool, pub near: f64, pub first: bool }
 impl Rig {
-    pub fn new(r: &Rider) -> Rig { let g = Glide::new; Rig { yaw: g(0.0), tilt: g(-0.28), y: Some(g(r.p.y)), back: g(5.4), up: g(1.9), fov: g(58.0), roll: g(0.0), lift: g(0.0), side: g(0.0), shake: 0.0, swoop: 0.0, rear: 0.0, look_back: false, pov: 0.0, head: v(0.0, 1.6, 0.0) } }
+    pub fn new(r: &Rider) -> Rig { let g = Glide::new; Rig { yaw: g(0.0), tilt: g(-0.28), y: Some(g(r.p.y)), back: g(5.4), up: g(1.9), fov: g(58.0), roll: g(0.0), lift: g(0.0), side: g(0.0), peek: g(0.0), shake: 0.0, swoop: 0.0, rear: 0.0, look_back: false, pov: 0.0, head: v(0.0, 1.6, 0.0) } }
     pub fn jump_in(&mut self) { self.swoop = 1.0; }
     fn chase(&mut self, w: &World, s: &Seen, r: &Rider, l: Look, tall: bool) -> (V3, V3) {
         let dt = l.dt; let sp = s.s.v.len(); let flat = s.s.v.flat(); let side = flat.len(); let air = s.air; let h = flat * (1.0 / side.max(1e-6)); let p = s.s.p;
@@ -50,8 +50,8 @@ impl Rig {
         let (a, b) = (p + h * 16.0, p - h * 7.0); let slope = (w.height(a.x, a.z) - w.height(b.x, b.z)).atan2(23.0);                                              // the lie of the land, not every bump
         let open = w.mode == Mode::Peak; let slope = if r.wing { (s.s.v.y.atan2(side.max(1.0)) * 0.85).clamp(-0.8, 0.1) } else { slope }; self.tilt.to(slope.clamp(if open || r.wing { -0.80 } else { -0.62 }, 0.1), if open || r.wing { 0.5 } else { 0.7 }, dt); let y = self.y.get_or_insert(Glide::new(p.y)); y.to(p.y, mix(0.10, 0.16, air), dt); if (y.at - p.y).abs() > 4.0 { y.at = p.y + sign(y.at - p.y) * 4.0; } let y = y.at;
         self.back.to(if open { 0.9 } else { 0.0 } + if tall { 6.4 } else { 4.6 } + air * 1.0 + sp * 0.016 + if r.boost > 0.0 { 0.7 } else { 0.0 }, 0.55, dt); self.up.to(1.75 + air * 0.6 + if open { 0.45 } else { 0.0 } + if r.wing { 0.5 } else { 0.0 }, 0.6, dt); self.fov.to(if tall { 70.0 } else { 60.0 } + if l.calm { 0.0 } else { (sp - 8.0).clamp(0.0, 34.0) * 0.36 + if r.boost > 0.0 { 7.0 } else { 0.0 } }, 0.45, dt); self.roll.to(if l.calm { 0.0 } else { -s.s.edge * 0.085 }, 0.26, dt); self.side.to(s.s.edge * (sp / 24.0).min(1.0) * 0.85, 0.5, dt); self.shake *= (-dt * 5.0).exp();
-        let (sy, cy) = self.yaw.at.sin_cos(); let (st, ct) = self.tilt.at.sin_cos(); let f = v(sy * ct, st, -cy * ct); let right = v(cy, 0.0, sy); let base = v(p.x, y + 0.1, p.z); let mut eye = base - f * self.back.at + UP * self.up.at - right * (self.side.at * 0.35);
-        let floor = w.height(eye.x, eye.z); self.lift.to((floor + 1.1 - eye.y).max(0.0), 0.22, dt); eye.y = (eye.y + self.lift.at).max(floor + 0.45); (eye, base + UP * 1.62 + f * 3.0 + right * self.side.at)
+        let (sy, cy) = self.yaw.at.sin_cos(); let (st, ct) = self.tilt.at.sin_cos(); let f = v(sy * ct, st, -cy * ct); let right = v(cy, 0.0, sy); let base = v(p.x, y + 0.1, p.z); let rolling = r.state == State::Down && !r.buried && r.rolled > 2.0; let peek = self.peek.to(if rolling && !l.calm { 1.0 } else { 0.0 }, if rolling { 1.3 } else { 0.45 }, dt); let (sq, cq) = (self.yaw.at + peek * 0.85).sin_cos(); let g = v(sq * ct, st * (1.0 - 0.35 * peek), -cq * ct); let mut eye = base - g * (self.back.at + peek * 2.2) + UP * (self.up.at - 0.55 * peek) - right * (self.side.at * 0.35);                       // a rolling snowball is best seen from the side
+        let floor = crate::rider::top_of(w, eye.x, eye.z); let toward = eye.lerp(base, 0.3); let near = crate::rider::top_of(w, toward.x, toward.z); let block = if near > w.height(toward.x, toward.z) + 0.02 && !r.on_rock { near + 0.9 - toward.y } else { 0.0 }; self.lift.to((floor + 1.1 - eye.y).max(block).clamp(0.0, 5.0), 0.22, dt); eye.y = (eye.y + self.lift.at).max(floor + 0.45); (eye, base + UP * (1.62 - 0.75 * peek) + f * (3.0 * (1.0 - peek)) + right * self.side.at)
     }
     /// Two cameras: the one that shows the rider off in the menu, and the one that chases. Pressing play swoops from one to the other
     pub fn look(&mut self, w: &World, s: &Seen, r: &Rider, l: Look) -> Cam {

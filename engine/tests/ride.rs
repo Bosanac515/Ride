@@ -2,9 +2,9 @@
 use ride::{bot, math, peak, rider::*, world::*, Game, STEP};
 
 fn mph(v: f64) -> i64 { (v * 2.237).round() as i64 }
-struct Told { t: f64, s: f64, top: f64, score: f64, falls: u32, tricks: u32, n: [u32; 32], done: bool, big: f64 }
+struct Told { t: f64, s: f64, top: f64, score: f64, falls: u32, tricks: u32, n: [u32; 40], done: bool, big: f64 }
 fn go(mode: Mode, seed: u32, max: f64, mut steer: impl FnMut(&World, &Rider) -> Keys) -> Told {
-    let mut g = Game::new(); g.start(mode, seed); let mut n = [0; 32]; let mut last = g.rider.p; let mut t = 0.0; let mut names = vec![];
+    let mut g = Game::new(); g.start(mode, seed); let mut n = [0; 40]; let mut last = g.rider.p; let mut t = 0.0; let mut names = vec![];
     while t < max && !g.over { let keys = steer(&g.world, &g.rider); g.tick(STEP * 1.0001, keys, false); t += STEP; while g.build.work(&mut g.world, -g.rider.p.z, 400) { if g.build.waiting() { g.build.taken(); } }
         let r = &mut g.rider; assert!(r.p.x.is_finite() && r.p.y.is_finite() && r.q.w.is_finite(), "not a number"); assert!((r.p - last).len() < 1.0, "jumped {last:?} -> {:?} {:?} {:?}", r.p, r.state, r.v); last = r.p; let h = g.world.height(last.x, last.z); assert!(last.y > h - 0.06, "under the snow at {}", -last.z);
         for e in r.events.drain(..) { n[e.kind as usize] += 1; if e.kind == ev::TRICK { names.push((e.a as u32, (e.c / 16.0) as u32)); } } }
@@ -27,9 +27,9 @@ fn show(name: &str, o: &Told) { println!("{name:14} {:4.0}s {:6.0}m  avg {:3} to
 }
 
 // ---------------------------------------------------------------- the open mountain, ridden through the same door the page uses
-struct Peaked { t: f64, falls: u32, top: f64, big: f64, score: f64, fresh: f64, home: f64, done: bool, ev: [u32; 32], miss: (usize, usize), hid: f64, slow: f64, mean: f64, drop: f64 }
+struct Peaked { t: f64, falls: u32, top: f64, big: f64, score: f64, fresh: f64, home: f64, done: bool, ev: [u32; 40], miss: (usize, usize), hid: f64, slow: f64, mean: f64, drop: f64 }
 fn heli(seed: u32, max: f64) -> Peaked {
-    let mut g = Game::new(); g.start(Mode::Peak, seed); g.robot = true; let mut t = 0.0; let mut ev = [0; 32]; let mut miss = vec![]; let (mut hid, mut all) = (0u64, 0u64); let mut last = g.rider.p; let mut times = vec![]; let mut home = 0.0;
+    let mut g = Game::new(); g.start(Mode::Peak, seed); g.robot = true; let mut t = 0.0; let mut ev = [0; 40]; let mut miss = vec![]; let (mut hid, mut all) = (0u64, 0u64); let mut last = g.rider.p; let mut times = vec![]; let mut home = 0.0;
     g.frame(1.0 / 60.0, 1.78, 1, false, 1.0); while g.tiles.work(&g.world.peak) > 0 || g.tiles.done.is_some() { g.tiles.taken(); if miss.len() > 100_000 { break; } miss.push(0); if miss.len() % 40 == 0 { g.frame(1.0 / 60.0, 1.78, 1, false, 1.0); } if miss.len() > 1200 { break; } } miss.clear();
     while t < max && !g.over { t += 1.0 / 60.0; let mut left = 90; while left > 0 { let w = g.tiles.work(&g.world.peak); if w == 0 { break; } left -= w; if g.tiles.done.is_some() { g.tiles.taken(); break; } }
         let before = std::time::Instant::now(); g.frame(1.0 / 60.0, 1.78, 1, false, 1.0); times.push(before.elapsed().as_secs_f64() * 1000.0); miss.push(g.tiles.missing); hid += g.hidden.0 as u64; all += g.hidden.1 as u64; let r = &g.rider; assert!(r.p.x.is_finite() && r.p.y.is_finite() && r.q.w.is_finite(), "not a number"); assert!((r.p - last).len() < 2.6, "jumped {:?} -> {:?} {:?} {:?}", last, r.p, r.state, r.v); last = r.p; assert!(r.p.y > g.world.height(r.p.x, r.p.z) - 0.1, "under the snow"); for e in g.happened() { ev[e.0 as usize] += 1; if e.0 == ev::DONE { home = e.1; } } }
@@ -142,4 +142,24 @@ fn pits(p: &peak::Peak) -> Vec<(f64, f64, f64)> {
     use ride::rivals::*; for seed in [2u32, 9, 40] { let mut g = Game::new(); g.start(Mode::Free, seed); g.rivals = Rivals::line_up(&g.world, 5, Kind::Takedown); g.timed = true; g.time_left = 90.0; let mut t = 0.0; let (mut hit, mut near) = (0, 0.0);
         while t < 120.0 && !g.over { let mut keys = bot::drive(&g.world, &g.rider); if g.rider.state == State::Ride { let s = -g.rider.p.z; if let Some(f) = g.rivals.foes.iter().filter(|f| f.r.state != State::Down && f.s > s - 3.0 && f.s < s + 12.0).min_by(|a, b| a.s.total_cmp(&b.s)) { let here = g.world.course(s); let want = f.r.p.x - here; let safe = g.world.clear_of(s, want, 26.0); let to = here + safe - g.rider.p.x; keys.x = (to * 0.22 - g.rider.h * 1.6).clamp(-1.0, 1.0); keys.y = 1.0; near += STEP; } } if g.rivals.near(&g.rider).is_some() && (t * 1.4 / 1.0f64).fract() < 0.01 { g.rivals.shove(); } g.tick(STEP * 1.0001, keys, false); t += STEP; while g.build.work(&mut g.world, -g.rider.p.z, 400) { if g.build.waiting() { g.build.taken(); } } for e in g.rider.events.drain(..) { if e.kind == ev::HIT { hit += 1; } } }
         println!("takedown {seed}: {} in 90 s, {hit} hits taken, {} falls, chasing {near:.0}s, speed {:.0}", g.rivals.took, g.rider.falls, g.rider.top); assert!(g.rivals.took >= 4); }
+}
+/// On the open mountain most rocks are ramps: ride at them and you go up and off the top
+#[test] fn rocks_are_ramps() {
+    let mut direct = 0; let (mut met, mut over, mut fell, mut air, mut n) = (0, 0, 0, 0.0f64, 0); for seed in [3u32, 11, 29, 41, 77, 90] {
+        let mut g = Game::new(); g.start(Mode::Peak, seed); let mut rocks = vec![]; for s in 2..40 { for i in -8..8 { let (ci, cj) = peak::Peak::cell_of(i as f64 * 24.0, -(s as f64) * 24.0); g.world.peak.plant(ci, cj); if let Some(c) = g.world.peak.cells.get(&(ci, cj)) { for p in c.props.iter() { if (10..=12).contains(&p.kind) { rocks.push(*p); } } } } }
+        for t in rocks.iter().take(60) { for speed in [11.0, 18.0, 25.0] {
+            n += 1; let m = g.world.normal(t.p.x, t.p.z); let h = m.x.atan2(-m.z); let f = heading(h); let p = t.p - f * 9.0; let r = &mut g.rider; *r = Rider::new(&g.world); r.first = false; r.ghost = 0.0; r.state = State::Ride; r.p = math::v(p.x, g.world.height(p.x, p.z), p.z); r.h = h; let a = g.world.normal(p.x, p.z); r.v = (f - a * f.dot(a)).unit() * speed; r.n = a; let mut time = 0.0; let mut hit = false; let mut flew = false; let mut up = 0.0f64; let mut near = 9.0f64; let mut high = 0.0f64;
+            while time < 1.6 { g.world.peak.cells.values_mut().take(0).for_each(|_| ()); let r = &mut g.rider; r.step(&mut g.world, Keys::default(), STEP); time += STEP; for e in r.events.drain(..) { if e.kind == ev::ROCK && e.b == 0.0 { hit = true; } if e.kind == ev::ROCK && e.b > 0.0 { flew = true; } } let d = (r.p.x - t.p.x).hypot(r.p.z - t.p.z); if d < near { near = d; high = r.p.y - t.p.y; } if r.state == State::Down { break; } if flew { up = up.max(r.air); } assert!(r.p.y.is_finite() && r.v.len() < 80.0); }
+            if !hit && near < t.scale * 0.5 && n % 9 == 0 { println!("passed over a rock {} of size {:.1} at {near:.1} m, {:.2} sizes above its middle, state {:?}, slope {:.2}", t.kind, t.scale, high / t.scale, g.rider.state as u8, m.y.acos()); } if near < t.scale * 0.5 { direct += 1; }
+            if hit { met += 1; if g.rider.state == State::Down { fell += 1; } else { over += 1; if flew { air = air.max(up); } } }
+        } }
+    }
+    println!("rocks: {n} runs at them, {direct} straight over, {met} touched, {over} over the top, {fell} falls, longest air {air:.1}s"); assert!(met > 150 && fell * 5 < met, "rocks still throw you");
+}
+/// A fall down a long slope packs a snowball; Jump gets you out of it at once
+#[test] fn a_fall_rolls_and_jump_gets_you_up() {
+    for (mode, s) in [(Mode::Peak, 500.0), (Mode::Free, 300.0), (Mode::Run, 700.0)] { for jump in [false, true] {
+        let mut g = Game::new(); g.start(mode, 7); g.place(s); g.rider.v = g.rider.v * 1.2; g.rider.ghost = 0.0; g.rider.fall(); let (mut t, mut big, mut far) = (0.0, 0.0f64, 0.0f64); while g.rider.state == State::Down && t < 12.0 { let keys = Keys { jump: jump && t > 0.4, ..Default::default() }; g.tick(STEP * 1.0001, keys, false); t += STEP; big = big.max(g.rider.ball); far = far.max(g.rider.rolled); while g.build.work(&mut g.world, -g.rider.p.z, 400) { if g.build.waiting() { g.build.taken(); } } assert!(g.rider.q.w.is_finite()); }
+        println!("fall {:?} jump {jump}: {t:.1}s, rolled {far:.0} m, ball {big:.2} m, then {:.0} mph {:?}", s, g.rider.v.len() * 2.237, g.rider.state as u8); if jump { assert!(t < 0.6); } else { assert!(t > 1.5 && t < 9.5); }
+    } }
 }

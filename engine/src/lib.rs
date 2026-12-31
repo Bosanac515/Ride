@@ -2,6 +2,7 @@
 //! everything worth drawing as plain numbers. No drawing and no sound in here.
 pub mod bot; pub mod cloth; pub mod drift; pub mod fx; pub mod horizon; pub mod math; pub mod peak; pub mod rider; pub mod sky; pub mod slab; pub mod tiles; pub mod view; pub mod world;
 pub mod rivals;
+pub mod rocks;
 pub mod shop;
 pub mod grand;
 pub mod chairlift;
@@ -65,7 +66,7 @@ impl Game {
                 if off || self.lift.d - jumped > 20.0 { self.old = snap(&self.rider); self.seen = Seen::new(&self.rider); self.rig = Rig::new(&self.rider); self.rig.jump_in(); self.drift.reset(); self.line_last = None; }
                 continue;
             }
-            self.rider.step(&mut self.world, keys, STEP); if self.world.mode == Mode::Peak { self.carve(); }
+            self.rider.hurry = self.timed || self.world.mode == Mode::Endless || !self.rivals.foes.is_empty(); self.rider.step(&mut self.world, keys, STEP); if self.world.mode == Mode::Peak { self.carve(); }
             if !auto && !self.over { self.rules(STEP); }
         }
         let a = (self.left / STEP).clamp(0.0, 1.0); self.seen.see(&self.world, &self.old, &self.rider, a, dt); self.fx.riding(&self.world, &self.rider, &self.seen, dt); for f in self.rivals.foes.iter() { if f.out < 5.0 && (f.r.p - self.rider.p).len() < 45.0 { self.fx.other(&f.r, dt); } }
@@ -74,8 +75,8 @@ impl Game {
     /// Press this moment's track into the snow
     fn carve(&mut self) {
         let r = &self.rider; let p = r.p; match r.state {
-            State::Ride => { let (cut, nose, apart, feet) = r.contact(); let right = v(-nose.z, 0.0, nose.x); for f in 0..feet { self.drift.press(f, p + right * (apart * (f as f64 * 2.0 - 1.0) * (feet - 1) as f64), nose, cut); } }
-            State::Down if p.y < self.world.height(p.x, p.z) + 0.5 => self.drift.press(0, p, r.v.flat() + v(0.01, 0.0, 0.0), drift::Cut { half: 0.46, tan: 0.0, side: 1.0, deep: 0.40, long: 1.0, push: 0.6 }),
+            State::Ride if r.on_rock => self.drift.lift(), State::Ride => { let (cut, nose, apart, feet) = r.contact(); let right = v(-nose.z, 0.0, nose.x); for f in 0..feet { self.drift.press(f, p + right * (apart * (f as f64 * 2.0 - 1.0) * (feet - 1) as f64), nose, cut); } }
+            State::Down if p.y < self.world.height(p.x, p.z) + 0.5 => self.drift.press(0, p, r.v.flat() + v(0.01, 0.0, 0.0), drift::Cut { half: (r.ball * 0.85).max(0.46), tan: 0.0, side: 1.0, deep: 0.40, long: 1.0, push: 0.6 }),
             _ => self.drift.lift(),
         }
         let on = matches!(r.state, State::Ride | State::Down); if self.line_n < LINE && self.line_last.is_none_or(|l| (p - l).len() > if on { 0.8 } else { 4.0 }) { self.line_last = Some(p); let t = r.v.flat().unit(); let w = 0.24 + r.slide * 0.35; let (x, z) = (-t.z * w, t.x * w); let y = self.world.height(p.x, p.z) as f32; let a = if on { (0.35 + r.sink) as f32 } else { 0.0 }; for q in [-1.0, 1.0] { self.line.extend([p.x as f32, y, p.z as f32, (x * q) as f32, (z * q) as f32, a]); } self.line_n += 1; }
@@ -94,14 +95,14 @@ impl Game {
         let s = -self.rider.p.z; match self.world.mode {
             Mode::Endless => {                                                      // the avalanche speeds up slowly and never falls too far behind
                 let t = self.rider.time; if t > 2.5 { let fast = 21.5 + 8.5 * (1.0 - (-s / 2600.0).exp()) + 5.0 * ease(140.0, 480.0, t); self.front += fast * dt; } self.front = self.front.max(s - mix(120.0, 70.0, (s / 7000.0).min(1.0)));
-                if s - self.front < 2.5 && t > 2.5 { self.over = true; self.stopping = true; let push = heading(self.rider.h) * 9.0 + UP * 3.5; self.rider.fall(); self.rider.v = self.rider.v * 0.5 + push; self.rider.tip = v(-6.5, 1.5, 1.0); self.rider.down = 9.0; self.rider.events.pop(); let p = self.rider.p; self.rider.events.push(Event { kind: ev::CAUGHT, a: s, b: 0.0, c: 0.0, p }); }
+                if s - self.front < 2.5 && t > 2.5 { self.over = true; self.stopping = true; let push = heading(self.rider.h) * 9.0 + UP * 3.5; self.rider.fall(); self.rider.v = self.rider.v * 0.5 + push; self.rider.tip = v(-6.5, 1.5, 1.0); self.rider.down = 9.0; self.rider.buried = true; self.rider.events.pop(); let p = self.rider.p; self.rider.events.push(Event { kind: ev::CAUGHT, a: s, b: 0.0, c: 0.0, p }); }
             }
             Mode::Peak => {
                 let r = &mut self.rider; if r.state == State::Done { self.over = true; return; } if s < -45.0 && r.p.y < -30.0 || r.p.x.abs() > 1500.0 { self.fetch(); return; } let sl = &mut self.slide;
                 if !sl.on && !sl.done && s > sl.at && r.state == State::Ride && r.steep > 0.42 && s < FOOT - 700.0 { sl.on = true; sl.x = r.p.x; sl.t = 0.0; self.front = s - 34.0; let p = r.p; r.events.push(Event { kind: ev::CRACK, a: 0.0, b: 0.0, c: 0.0, p }); }          // the slope lets go behind you: outrun it, or get out to the side
                 r.flee = sl.on; if sl.on { sl.t += dt; let fast = 27.0 * (1.0 - ease(9.0, 17.0, sl.t)); self.front += fast * dt * 0.92; sl.x += (r.p.x - sl.x).clamp(-5.0 * dt, 5.0 * dt); let aside = (r.p.x - sl.x).abs(); let gap = s - self.front; let p = r.p;
                     if gap > 130.0 || sl.t > 16.0 || aside > 48.0 { sl.on = false; sl.done = true; r.score += 1000.0; r.events.push(Event { kind: ev::SAFE, a: 1000.0, b: (aside > 48.0) as u8 as f64, c: 0.0, p }); }
-                    else if gap < 1.5 { if self.airbag { self.airbag = false; sl.on = false; sl.done = true; r.fall(); r.events.pop(); r.v = r.v + v(0.0, 6.0, -9.0); r.events.push(Event { kind: ev::AIRBAG, a: 0.0, b: 0.0, c: 0.0, p }); } else { self.over = true; self.stopping = true; r.fall(); r.down = 9.0; r.events.pop(); r.events.push(Event { kind: ev::CAUGHT, a: s, b: 0.0, c: 0.0, p }); } } }
+                    else if gap < 1.5 { if self.airbag { self.airbag = false; sl.on = false; sl.done = true; r.fall(); r.events.pop(); r.v = r.v + v(0.0, 6.0, -9.0); r.events.push(Event { kind: ev::AIRBAG, a: 0.0, b: 0.0, c: 0.0, p }); } else { self.over = true; self.stopping = true; r.fall(); r.down = 9.0; r.buried = true; r.events.pop(); r.events.push(Event { kind: ev::CAUGHT, a: s, b: 0.0, c: 0.0, p }); } } }
             }
             _ if self.rivals.lost || self.rivals.won => { self.over = true; self.stopping = true; }
             _ if self.timed => { self.time_left -= dt; let late = self.time_left < -3.0; if self.time_left <= 0.0 && (late || matches!(self.rider.state, State::Ride)) { self.over = true; self.stopping = true; let p = self.rider.p; self.rider.events.push(Event { kind: ev::TIME, a: 0.0, b: 0.0, c: 0.0, p }); } }
@@ -130,9 +131,10 @@ impl Game {
         let o = &mut self.out; let mut put = |at: usize, x: &[f64]| for (k, q) in x.iter().enumerate() { o[at + k] = *q as f32; };
         put(0, &cam.vp); put(16, &[cam.f.x, cam.f.y, cam.f.z, cam.t, cam.r.x, cam.r.y, cam.r.z, cam.aspect, cam.u.x, cam.u.y, cam.u.z, cam.sx, cam.sy, self.clock, self.rig.shake, self.seen.s.v.len()]); put(32, &sk);
         // the rider turns around its middle in the air, and around the board on the snow
-        let sn = &self.seen; let q = qa(sn.s.n, -self.rider.yaw()) * sn.s.q; let up = q.rot(v(0.0, 0.0, 1.0)); let k = (sn.air * (sn.gap / 1.1).clamp(0.0, 1.0)).max(sn.down * 0.5); let tipped = up.dot(sn.s.n).clamp(-1.0, 1.0).acos().min(1.3) * (1.0 - sn.air) * (1.0 - sn.rail) * (1.0 - sn.down); let at = sn.s.p + (UP - up) * (0.85 * k) + sn.s.n * (tipped.sin() * self.rider.contact().0.half.min(0.14) - if peak { 0.0 } else { 0.05 * tipped }) - UP * if peak { mix((self.rider.sink * 0.8 - 0.04).max(0.0), (self.rider.trench - 0.02).max(0.0), ease(0.3, 1.2, sn.s.edge.abs())) * (1.0 - sn.air) } else { 0.0 } - eye;
+        let sn = &self.seen; let q = qa(sn.s.n, -self.rider.yaw()) * sn.s.q; let up = q.rot(v(0.0, 0.0, 1.0)); let k = (sn.air * (sn.gap / 1.1).clamp(0.0, 1.0)).max(sn.down * 0.5); let tipped = up.dot(sn.s.n).clamp(-1.0, 1.0).acos().min(1.3) * (1.0 - sn.air) * (1.0 - sn.rail) * (1.0 - sn.down); let at = sn.s.p + (UP - up) * (0.85 * k) + sn.s.n * (tipped.sin() * self.rider.contact().0.half.min(0.14) - if peak { 0.0 } else { 0.05 * tipped }) - UP * if peak { mix((self.rider.sink * 0.8 - 0.04).max(0.0), (self.rider.trench - 0.02).max(0.0), ease(0.3, 1.2, sn.s.edge.abs())) * (1.0 - sn.air) } else { 0.0 } - eye; let at = if sn.down > 0.0 && !self.rider.buried { at.lerp(sn.s.p + sn.s.n * self.rider.ball.max(0.44) - up * (self.rider.ball * 0.97).max(0.74) - eye, sn.down) } else { at };                       // rolling, you turn about your own middle
         let l = self.world.sun(s); let e = 1.4; let (px, pz) = (sn.s.p.x, sn.s.p.z); let m = v(self.world.height(px - e, pz) - self.world.height(px + e, pz), 2.0 * e, self.world.height(px, pz - e) - self.world.height(px, pz + e)).unit(); let m = if ui == 5 { UP } else { m }; let floor = v(px, sn.s.p.y - sn.gap, pz) - eye; let g = floor + m * 0.05; let ln = l.dot(m).max(0.12); let nd = m.dot(g);
         let sh = shadow(&cam.vp, l, m, ln, nd);
+        let ball = if self.rider.state == State::Down { self.rider.ball } else { 0.0 }; let mid = sn.s.p + sn.s.n * (ball * 0.94) - eye; put(824, &[mid.x, mid.y, mid.z, ball, l.x, l.y, l.z, 0.0]);
         put(64, &sh); put(80, &[at.x, at.y, at.z, (1.25 - sn.gap / 16.0).clamp(0.3, 1.0), q.v.x, q.v.y, q.v.z, q.w]);
         let r = &self.rider; put(88, &[r.flow, r.combo as f64, r.chain, r.times(), r.score, r.time, s, gap, r.boost, r.burning as u8 as f64, r.state as u8 as f64, r.best, r.best_trick, r.tricks as f64, r.falls as f64, r.top, r.big_air, self.time_left.max(0.0), r.got.iter().filter(|g| **g).count() as f64, storm, r.charge, near, r.slide, sn.gap]); for i in 0..8 { put(112 + i, &[r.got[i] as u8 as f64]); }
         let home = v(0.0, self.world.height(0.0, -END - 46.0), -END - 46.0) - eye; put(120, &[home.x, home.y, home.z, (self.world.mode == Mode::Run && s > END - 420.0) as u8 as f64, eye.x.rem_euclid(26.0), eye.y.rem_euclid(15.0), eye.z.rem_euclid(34.0), hour]);
@@ -169,6 +171,7 @@ impl Game {
                 let run = if peak { if self.lift.riding { self.lift.d - self.lift.speed * (STEP - self.left).max(0.0) - self.lift.len } else { clock * 2.6 - self.lift.len } } else { clock * 2.6 }; let len = if peak { along.flat().len() } else { len }; let first = if peak { (j as f64 * len + run * sd).rem_euclid(17.0) } else { (j as f64 * 42.0 + run * sd).rem_euclid(17.0) }; let mut t = 17.0 - first; while t < len { let p = at(t / len, sd) - eye; if seen(p, 4.0) > 0.0 && p.len() < 260.0 { add(shape::CHAIR as usize, p, 1.0, yaw + if sd > 0.0 { PI } else { 0.0 }, if self.lift.riding { 0.0 } else { (clock * 1.3 + t).sin() * 0.04 }, 1.0, 0.5); if sd > 0.0 && (p + eye - self.seen.s.p).len() > 5.0 { let which = if peak { ((j as f64 * len - run + t) / 17.0).round() } else { ((j as f64 * 42.0 - run + t) / 17.0).round() } as i64; let pick = (which.wrapping_mul(2_654_435_761) >> 7) & 1023; if pick < 640 { for (k, off) in [(-1.0f64, 0.34f64), (1.0, 0.34)] { if k > 0.0 && pick > 330 { continue; } let across = right * (off * k); add(shape::SEATED as usize + (p.len() / detail > 44.0) as usize, p - UP * 3.40 + across, 0.96, yaw + PI, 0.0, 1.0, (pick as f64 * 0.137 + k * 0.21).rem_euclid(1.0)); } } } } t += 17.0; } } } }
         for b in self.world.bolts.iter() { if b.got || b.p.z == 0.0 || b.s < es - 2.0 || b.s > es + 190.0 { continue; } let p = b.p + UP * ((clock * 2.2 + b.s).sin() * 0.12) - eye; let z = seen(p, 2.0); if z > 0.0 { add(BOLT, p, 0.62, clock * 1.9 + b.s, 0.0, 1.0, 0.5); halo(p, 2.5, [0.08, 0.80, 0.62], 0.34 + 0.12 * dark); } }
         if ui == 5 { let (p, yaw) = self.shop.prop(); add(shape::SHOP as usize, p - eye, 1.0, yaw, 0.0, 1.0, 0.5); let clerk = self.shop.out(v(-2.35, 0.24, -2.25)) - eye; add(shape::FANS[2] as usize, clerk, 0.94, yaw - PI / 2.0, 0.0, 1.0, 0.31); for (x, y, z, k) in [(-2.3, 2.2, -1.2, 0.42), (0.1, 2.35, -0.7, 0.42), (1.9, 2.2, -1.6, 0.62)] { self.lamps.push((0.0, self.shop.out(v(x, y, z)) - eye, k)); } }
+        { let r = &self.rider; if r.state == State::Down && r.ball > 0.05 { let sn = &self.seen; add(shape::SNOWBALL as usize, sn.s.p + sn.s.n * (r.ball * 0.94) - eye, r.ball, -r.h, r.roll, 1.0, 0.5); } }
         life(&self.world, eye, self.seen.s.p, clock, dark.max(storm), detail, self.rivals.foes.is_empty(), &seen, &mut add);
         let mut tokens = 0; for (i, t) in self.world.stickers.iter().enumerate() { if self.rider.got[i] || t.0 < es - 2.0 || t.0 > es + 280.0 || t.1.z == 0.0 { continue; } let p = t.1 + UP * ((clock * 2.2 + t.0).sin() * 0.14) - eye; if seen(p, 3.0) > 0.0 { halo(p, 5.0, [1.0, 0.74, 0.30], 0.5); put(200 + tokens * 5, &[i as f64, p.x, p.y, p.z, (clock * 1.6 + t.0).sin() * 0.55]); tokens += 1; } } put(129, &[tokens as f64]);
         self.tiles.reach = tiles::REACH * (1.0 + (detail - 1.0).max(0.0) * 0.5); self.tiles_out.clear(); if peak {
@@ -185,7 +188,7 @@ impl Game {
         self.lamps.sort_by(|a, b| a.0.total_cmp(&b.0)); for i in 0..LAMPS { let l = self.lamps.get(i).map_or((v(0.0, -999.0, 0.0), 0.0), |l| (l.1, l.2)); put(300 + i * 4, &[l.0.x, l.0.y, l.0.z, l.1]); }
         // rails and boost pads
         let mut n = 0; for r in self.world.rails.iter() { let k = (r.id % RAIL_SLOTS) as usize; if self.rail_sent[k] == r.id && r.s < es + 330.0 && r.s + r.l > es - 6.0 && n < 12 { let p = r.a - eye; put(345 + n * 5, &[k as f64, p.x, p.y, p.z, self.rail_n[k] as f64]); n += 1; } } put(344, &[n as f64]);
-        self.fx.write(eye, &mut self.dust); self.fx.write_trail(eye, &mut self.trail); let r = &self.rider; pose(&self.seen, clock, view::Way { family: r.family, style: r.style, layback: r.layback, tweak: r.tweak, pedal: r.slash, wing: r.wing, sit: self.lift.riding, emote: r.emote, emote_t: r.emote_t, push: r.push, push_t: r.push_t }, &mut self.bones); if ui == 5 { self.shop.pose(clock, r.emote, r.emote_t, &mut self.bones); let (p, q) = self.shop.riding(); let p = p - eye; put(710, &[if self.shop.here { 2.0 } else { 1.0 }, p.x, p.y, p.z, q.v.x, q.v.y, q.v.z, q.w]); } else { put(710, &[0.0]); } put(718, &[self.rider.edge]);
+        self.fx.write(eye, &mut self.dust); self.fx.write_trail(eye, &mut self.trail); let r = &self.rider; pose(&self.seen, clock, view::Way { family: r.family, style: r.style, layback: r.layback, tweak: r.tweak, pedal: r.slash, wing: r.wing, sit: self.lift.riding, emote: r.emote, emote_t: r.emote_t, push: r.push, push_t: r.push_t }, &mut self.bones); if ui == 5 { self.shop.pose(clock, r.emote, r.emote_t, &mut self.bones); let (p, q) = self.shop.riding(); let p = p - eye; put(710, &[if self.shop.here { 2.0 } else { 1.0 }, p.x, p.y, p.z, q.v.x, q.v.y, q.v.z, q.w]); } else { put(710, &[0.0]); } put(718, &[self.rider.edge, if self.rider.state == State::Down { self.rider.rolled } else { 0.0 }]);
         // where the head ended up, for the view through the rider's eyes; and whether to leave it out of the picture
         { let b = &self.bones[16..23]; let hq = Q { v: v(b[0] as f64, b[1] as f64, b[2] as f64), w: b[3] as f64 }; let head = (hq.rot(v(6.0, 0.0, 162.0)) + v(b[4] as f64, b[5] as f64, b[6] as f64)) * 0.01; let off = at + eye + q.rot(head) - self.seen.s.p; if off.len() < 2.6 { self.rig.head = self.rig.head.lerp(off, (self.cloth_dt * 14.0).min(1.0)); } put(132, &[self.rig.pov]); }
         // the other riders: where, which way, their shadow and how they are standing
@@ -281,6 +284,7 @@ fn mode(m: u32) -> Mode { match m { 1 => Mode::Endless, 2 => Mode::Jam, 3 => Mod
 /// The next mountain is the one for learning on
 #[no_mangle] pub extern "C" fn school(on: u32) { game().world.school = on > 0 }
 /// For tests: metres from the middle of the trail, and metres to the lip of the next ramp (-1 for none)
+#[no_mangle] pub extern "C" fn trip() { game().rider.fall() }
 #[no_mangle] pub extern "C" fn offset() -> f64 { let g = game(); g.rider.p.x - g.world.course(-g.rider.p.z) }
 #[no_mangle] pub extern "C" fn to_ramp() -> f64 { let g = game(); let s = -g.rider.p.z; g.world.kickers.iter().filter(|k| !k.lead && k.s > s).map(|k| k.s - s).fold(f64::MAX, f64::min).min(9e3) }
 /// A full boost bar
