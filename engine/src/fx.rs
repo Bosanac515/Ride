@@ -9,11 +9,11 @@ pub const DUST: usize = 1900; pub const TRAIL: usize = 420; pub const MARK: usiz
 #[derive(Clone, Copy, Default)] pub struct Mark { c: V3, side: V3, n: V3, k: f64, tan: f64, deep: f64, half: f64 }
 #[derive(Clone, Copy, Default)]
 struct Bit { p: V3, v: V3, life: f32, fade: f32, kind: u8, size: f32 }
-pub mod kind { pub const SNOW: u8 = 0; pub const SPARK: u8 = 1; pub const GLOW: u8 = 2; pub const CLOUD: u8 = 3; pub const SMOKE: u8 = 4; }
-pub struct Fx { bits: Vec<Bit>, next: usize, pub rng: Rng, trail: [Vec<Mark>; 2], marks: usize, last: Option<V3>, owed: f64, cloud: f64 }
+pub mod kind { pub const SNOW: u8 = 0; pub const SPARK: u8 = 1; pub const GLOW: u8 = 2; pub const CLOUD: u8 = 3; pub const SMOKE: u8 = 4; pub const WALL: u8 = 5; }
+pub struct Fx { bits: Vec<Bit>, next: usize, pub rng: Rng, trail: [Vec<Mark>; 2], marks: usize, last: Option<V3>, owed: f64, cloud: f64, wall: f64 }
 
 impl Fx {
-    pub fn new() -> Fx { Fx { bits: vec![Bit::default(); DUST], next: 0, rng: Rng(99), trail: [vec![Mark::default(); TRAIL], vec![Mark::default(); TRAIL]], marks: 0, last: None, owed: 0.0, cloud: 0.0 } }
+    pub fn new() -> Fx { Fx { bits: vec![Bit::default(); DUST], next: 0, rng: Rng(99), trail: [vec![Mark::default(); TRAIL], vec![Mark::default(); TRAIL]], marks: 0, last: None, owed: 0.0, cloud: 0.0, wall: 0.0 } }
     pub fn clear(&mut self) { self.bits.iter_mut().for_each(|b| b.life = 0.0); self.marks = 0; self.last = None; }
     pub fn puff(&mut self, p: V3, v0: V3, n: usize, wild: f64, kind: u8, size: f64) {
         for _ in 0..n { let r = &mut self.rng; let p = p + v((r.f() - 0.5) * 0.7, 0.06, (r.f() - 0.5) * 0.7); let vel = v0 + v((r.f() - 0.5) * wild, r.f() * wild * 0.8, (r.f() - 0.5) * wild); self.bits[self.next] = Bit { p, v: vel, life: 1.0, fade: (0.8 + r.f()) as f32, kind, size: (size * (0.6 + 0.8 * r.f())) as f32 }; self.next = (self.next + 1) % DUST; }
@@ -43,10 +43,14 @@ impl Fx {
     }
     /// The avalanche: `gap` metres behind. Its front throws snow past the rider on both sides
     pub fn slide(&mut self, w: &World, s: &Seen, gap: f64, front: f64, dt: f64) {
+        // the wall of it: snow boiling up as high as the trees, so a look behind finds it long before it arrives. Close in, the spray below takes over
+        if gap > 24.0 && gap < 220.0 { self.wall += dt * 150.0; let n = self.wall as usize; self.wall -= n as f64;
+            for _ in 0..n.min(10) { let d = self.rng.side() * self.rng.range(0.0, 34.0); let at = if w.mode == crate::world::Mode::Peak { front } else { front.max(-s.s.p.z - 88.0) } - self.rng.range(0.0, 8.0);   /* never past the last of the ground still drawn */ let rise = self.rng.f(); let up = rise * rise.sqrt() * 27.0;
+                let p = if w.mode == crate::world::Mode::Peak { let x = s.s.p.x + d; v(x, w.height(x, -at) + up, -at) } else { w.spot(at, d, up) }; let vel = s.s.v * self.rng.range(0.45, 0.75) + UP * self.rng.range(0.5, 4.0); let size = self.rng.range(15.0, 27.0) * (1.0 - 0.3 * rise); self.puff(p, vel, 1, 5.0, kind::WALL, size); } }
         let near = 1.0 - ease(6.0, 62.0, gap); if near <= 0.0 { return; } self.cloud += dt * mix(24.0, if gap < 2.0 { 420.0 } else { 260.0 }, near); let n = self.cloud as usize; self.cloud -= n as f64;
         for _ in 0..n.min(14) { let d = self.rng.side() * self.rng.range(1.5, 17.0); let ahead = self.rng.range(-9.0, 5.0 + 7.0 * near); let at = front + ahead; let mut p = if w.mode == crate::world::Mode::Peak { let x = s.s.p.x + d; v(x, w.height(x, -at) + 0.4, -at) } else { w.spot(at, d, 0.4) }; p.y += self.rng.f() * 2.0 * near; let vel = s.s.v * self.rng.range(0.75, 1.15) + UP * self.rng.range(1.0, 5.0 * near + 1.5); self.puff(p, vel, 1, 4.0, kind::CLOUD, 3.0 + 5.0 * near); }
     }
-    pub fn age(&mut self, dt: f64) { let drag = (-dt * 1.4).exp(); for b in self.bits.iter_mut() { if b.life <= 0.0 { continue; } b.life -= dt as f32 * b.fade * match b.kind { kind::CLOUD => 0.55, kind::SMOKE => 0.10, _ => 1.0 }; if b.kind == kind::SMOKE { let w = (b.p.y * 0.9 + b.fade as f64 * 5.0).sin(); b.v = b.v + v(3.4 + w * 1.3, 2.4, 0.9 - w) * dt; } else { b.v.y -= if b.kind == kind::CLOUD { 2.2 } else { 6.5 } * dt; } b.v = b.v * drag; b.p = b.p + b.v * dt; } }
+    pub fn age(&mut self, dt: f64) { let drag = (-dt * 1.4).exp(); for b in self.bits.iter_mut() { if b.life <= 0.0 { continue; } b.life -= dt as f32 * b.fade * match b.kind { kind::CLOUD | kind::WALL => 0.55, kind::SMOKE => 0.10, _ => 1.0 }; if b.kind == kind::SMOKE { let w = (b.p.y * 0.9 + b.fade as f64 * 5.0).sin(); b.v = b.v + v(3.4 + w * 1.3, 2.4, 0.9 - w) * dt; } else { b.v.y -= if b.kind == kind::CLOUD || b.kind == kind::WALL { 2.2 } else { 6.5 } * dt; } b.v = b.v * drag; b.p = b.p + b.v * dt; } }
     /// x, y, z from the eye, then kind * 2 + life, then size
     pub fn write(&self, eye: V3, out: &mut Vec<f32>) { out.clear(); for b in self.bits.iter() { if b.life > 0.0 { let p = b.p - eye; out.extend([p.x as f32, p.y as f32, p.z as f32, b.kind as f32 * 2.0 + b.life.min(1.0), b.size]); } } }
     pub fn write_trail(&self, eye: V3, out: &mut Vec<f32>) {

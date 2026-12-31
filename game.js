@@ -1,15 +1,15 @@
 // The page around the mountain: menus, missions, gear, keys and touch, the score, and keeping it smooth. The riding happens in the Rust engine, the drawing in draw.js.
-import { clamp } from './gl.js?v=e5bd84fe';
-import { loadEngine, O } from './engine.js?v=e5bd84fe';
-import { renderer } from './draw.js?v=e5bd84fe';
-import { sound } from './sound.js?v=e5bd84fe';
-import { music, SONGS } from './music.js?v=e5bd84fe';
-import { ghosts } from './ghost.js?v=e5bd84fe';
-import { shopfront } from './shop.js?v=e5bd84fe';
-import { school as schoolOf, AFTER } from './lesson.js?v=e5bd84fe';
-import { GEAR, key, plain, look } from './gear.js?v=e5bd84fe';
-import { RIDES, STYLES, SKILLS, EMOTES, need, levelOf, earned, statsOf, skillBits, shown as rideLook } from './rides.js?v=e5bd84fe';
-import { RUN, ENDLESS, JAM, FREE, PEAK, BIG, CHAPTERS, MISSIONS, watch, isOpen, total, trick, trickName, mountainName, today } from './campaign.js?v=e5bd84fe';
+import { clamp } from './gl.js?v=df08b87a';
+import { loadEngine, O } from './engine.js?v=df08b87a';
+import { renderer } from './draw.js?v=df08b87a';
+import { sound } from './sound.js?v=df08b87a';
+import { music, SONGS } from './music.js?v=df08b87a';
+import { ghosts } from './ghost.js?v=df08b87a';
+import { shopfront } from './shop.js?v=df08b87a';
+import { school as schoolOf, AFTER } from './lesson.js?v=df08b87a';
+import { GEAR, key, plain, look } from './gear.js?v=df08b87a';
+import { RIDES, STYLES, SKILLS, EMOTES, need, levelOf, earned, statsOf, skillBits, shown as rideLook } from './rides.js?v=df08b87a';
+import { RUN, ENDLESS, JAM, FREE, PEAK, BIG, CHAPTERS, MISSIONS, watch, isOpen, total, trick, trickName, mountainName, today } from './campaign.js?v=df08b87a';
 const $ = s => document.querySelector(s), root = document.documentElement, canvas = $('#gl'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches;
 const NAMES = ['Outpost', 'Redactor', 'Augur', 'Ironkeep', 'Loft Lab', 'The Office', 'Snowboard Club', 'Hacking Club'], END = 2840, UI = { menu: 0, playing: 1, paused: 2, finished: 3, photo: 4, shop: 5 };
 const EV = { trick: 1, show: 23, land: 2, crash: 3, air: 4, rail: 5, bolt: 6, sticker: 7, pad: 8, close: 9, snowman: 10, done: 11, caught: 12, time: 13, pop: 14, drop: 15, crack: 16, safe: 17, airbag: 18, jump: 19, lost: 20, carve: 21, skill: 22, shove: 24, downed: 25, hit: 26, out: 27, miss: 28, bump: 29, step: 30, buckle: 31, spray: 32, rack: 33, arrive: 34, rock: 35, ball: 36 };
@@ -39,11 +39,11 @@ async function load() {
   // -------------------------------------------------------------- controls
   const held = new Set(), stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 }, pads = { jump: false, grab: false, skill: false }, MAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', Space: 'jump', ShiftLeft: 'grab', ShiftRight: 'grab', KeyG: 'grab', KeyE: 'skill', KeyC: 'back', KeyQ: 'back' }; let startWas = false, viewWas = false, shoveWas = false; const shove = () => { if (ui === 'playing') engine.shove(); };
   function keys() {
-    let x = held.has('r') - held.has('l') + stick.x, y = held.has('u') - held.has('d') + stick.y, jump = held.has('jump') || pads.jump, grab = held.has('grab') || pads.grab, skill = held.has('skill') || pads.skill, back = held.has('back');
+    let x = held.has('r') - held.has('l') + stick.x, y = held.has('u') - held.has('d') + stick.y, jump = held.has('jump') || pads.jump, grab = held.has('grab') || pads.grab, skill = held.has('skill') || pads.skill, back = held.has('back') || pads.back;
     for (const g of navigator.getGamepads?.() ?? []) if (g?.connected) { const dead = v => Math.abs(v) < .18 ? 0 : v, b = i => !!g.buttons[i]?.pressed; x += dead(g.axes[0] ?? 0) + b(15) - b(14); y += -dead(g.axes[1] ?? 0) + b(12) - b(13); jump ||= b(0); grab ||= b(1) || b(5) || b(7); skill ||= b(2); if (b(6) && !shoveWas) shove(); shoveWas = b(6); back ||= b(3) || b(4); const rx = g.axes[2] ?? 0, ry = g.axes[3] ?? 0, far = Math.hypot(rx, ry); if (far > .6) { if (!wheel.open) { choose(true); wheel.stick = 1; } aim(rx, ry, .6); } else if (wheel.stick && far < .3) { wheel.stick = 0; choose(false, true); } if (b(8) && !viewWas && ui === 'playing') $('#view').click(); viewWas = b(8); const s = b(9) || ui !== 'playing' && b(0); if (s && !startWas) ui === 'playing' ? pause() : $('#play').click(); startWas = s; }
     return { x: clamp(x, -1, 1), y: clamp(y, -1, 1), jump, grab, skill, back };
   }
-  const clear = () => { held.clear(); stick.id = null; stick.x = stick.y = 0; pads.jump = pads.grab = pads.skill = false; };
+  const clear = () => { held.clear(); stick.id = null; stick.x = stick.y = 0; pads.jump = pads.grab = pads.skill = pads.back = false; };
   const typing = e => e.target.matches?.('input[type=text]');
   addEventListener('keydown', e => {
     if (typing(e)) return; if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.code === 'KeyM') return $('#mute').click(); if (e.code === 'KeyN' && !e.repeat) return $('#nextsong').click(); if (e.code === 'KeyV' && !e.repeat && ui === 'playing') return $('#view').click();
@@ -54,7 +54,7 @@ async function load() {
   addEventListener('keyup', e => { const k = MAP[e.code]; if (k) held.delete(k); }); addEventListener('blur', () => { clear(); });
   canvas.addEventListener('pointerdown', e => { if (ui === 'menu' && page === 'gear' && !shop.here) return shop.skip(); if (ui === 'photo' || ui === 'menu' && page === 'gear') { orbit.id = e.pointerId; orbit.x = e.clientX; orbit.y = e.clientY; canvas.setPointerCapture(e.pointerId); return; } if (ui !== 'playing' || stick.id !== null || e.pointerType === 'mouse') return; stick.id = e.pointerId; stick.ox = e.clientX; stick.oy = e.clientY; }); canvas.addEventListener('wheel', e => { if (ui === 'photo') { orbit.far = clamp(orbit.far * Math.exp(e.deltaY * .0012), 1.8, 38); e.preventDefault(); } }, { passive: false }); addEventListener('pointermove', e => { if (e.pointerId === orbit.id) { orbit.turn += (e.clientX - orbit.x) * (page === 'gear' && ui === 'menu' ? .011 : -.008); orbit.tilt = clamp(orbit.tilt + (e.clientY - orbit.y) * .006, -.1, 1.4); orbit.x = e.clientX; orbit.y = e.clientY; return; } if (e.pointerId !== stick.id) return; stick.x = clamp((e.clientX - stick.ox) / 50, -1, 1); const y = -(e.clientY - stick.oy) / 60; stick.y = Math.abs(y) < .35 ? 0 : clamp(y, -1, 1); });
   const orbit = { id: null, x: 0, y: 0, turn: .5, tilt: .12, far: 4.6 }, lift = e => { if (e.pointerId === orbit.id) orbit.id = null; if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; } }; addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
-  for (const k of ['jump', 'grab', 'skill']) { const b = $('#' + k), off = () => { pads[k] = false; b.classList.remove('on'); }; b.addEventListener('pointerdown', e => { pads[k] = true; b.classList.add('on'); b.setPointerCapture(e.pointerId); e.preventDefault(); }); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('contextmenu', e => e.preventDefault()); }
+  for (const k of ['jump', 'grab', 'skill', 'back']) { const b = $(k === 'back' ? '#lookback' : '#' + k), off = () => { pads[k] = false; b.classList.remove('on'); }; b.addEventListener('pointerdown', e => { pads[k] = true; b.classList.add('on'); b.setPointerCapture(e.pointerId); e.preventDefault(); }); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off); b.addEventListener('contextmenu', e => e.preventDefault()); }
 
   $('#shove').addEventListener('pointerdown', e => { shove(); $('#shove').classList.add('on'); e.preventDefault(); }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) $('#shove').addEventListener(k, () => $('#shove').classList.remove('on')); $('#shove').addEventListener('contextmenu', e => e.preventDefault());
 
@@ -205,6 +205,7 @@ async function load() {
     else if (racing && heat === 1) { const n = o[O.inIt], p = o[O.place], t = Math.ceil(o[O.fuse]), last = p >= n; text('#big', `${ordinal(p)} of ${n}`); text('#small', last ? `You’re out in ${t}` : `Last one out in ${t}`); flag('#goal', 'bad', last && t <= 10); if (t <= 5 && t > 0 && seen.t !== t && !over) ears.play('beep'); seen.t = t; }
     else if (racing) { const p = o[O.place], g = o[O.lead]; text('#big', ordinal(p)); text('#small', p === 1 ? `ahead by ${num(Math.max(0, -g))} m` : `${num(Math.max(0, g))} m behind ${RIVALS[o[O.first]]}`); bar('#bar', m / END); } else if (mode === RUN) { text('#big', `${o[O.stickers]} of 8`); text('#small', 'stickers'); bar('#bar', m / END); } else if (mode === ENDLESS) { const g = Math.max(0, o[O.gap]); text('#big', `${num(m)} m`); text('#small', o[O.time] < 2.5 ? 'It’s coming' : `Avalanche ${Math.round(g)} m back`); flag('#goal', 'bad', g < 34 && o[O.time] > 2.5); }
     else if (mode === PEAK) { const g = o[O.slab] ? Math.max(0, o[O.gap]) : -1, a = o[O.bearing] - Math.atan2(o[O.f], -o[O.f + 2]); text('#big', g >= 0 ? `${Math.round(g)} m` : `${num(Math.max(0, o[O.above]))} m`); text('#small', g >= 0 ? 'between you and the avalanche' : `down to the helicopter, ${num(o[O.away])} m away`); flag('#goal', 'bad', g >= 0); $('#arrow').style.transform = `rotate(${a.toFixed(2)}rad)`; bar('#bar', 1 - o[O.above] / o[O.drop]); } else { text('#big', `${num(m)} m`); text('#small', ''); }
+    flag('#lookback', 'chased', o[O.gap] < 900 && o[O.state] !== 3 && !over);                 // only when something is coming
     flag('#getup', 'on', o[O.state] === 3 && !over && o[O.time] > 0);
     if (racing || lesson.on) { bar('#balance i', o[O.steady]); flag('#balance', 'low', o[O.steady] < .45); const r = over ? 0 : o[O.reach]; flag('#nudge', 'on', r !== 0); flag('#nudge', 'left', r < 0); }
     if (mission) mission.goals.forEach((g, i) => { const done = got >> i & 1, now = g.now(o, track), li = $('#goals').children[i]; if (g.show) { const t = `${num(Math.min(now, g.n))}/${num(g.n)}`; if (shown['g' + i] !== t) { shown['g' + i] = t; li.lastChild.textContent = t; } } if (!g.end && !done && now >= g.n) { got |= 1 << i; li.className = 'done'; ears.play('star'); if (ui === 'playing') pop(i ? 'Extra star' : 'Mission done', g.text, false, 2.2); if (got === 7 && !over && ui === 'playing') over = clock + 2.6; } });
